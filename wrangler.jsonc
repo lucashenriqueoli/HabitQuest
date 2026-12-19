@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "nome-do-seu-worker",
+  "name": "habitquest",
   "compatibility_date": "2026-12-19",
   "assets": {
     "directory": "./arquivos"
