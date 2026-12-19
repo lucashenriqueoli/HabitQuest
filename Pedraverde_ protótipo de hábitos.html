@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pedraverde: protótipo de hábitos</title>
+<meta name="claude:search" content="Protótipo de um app de hábitos e tarefas gamificado com tema medieval. A pessoa marca hábitos do dia, ganha XP, sobe de nível e avança numa trilha com aldeia, ratos e slimes. Visual escuro de floresta com luz de tocha. Parecido com um rastreador de hábitos estilo RPG.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=MedievalSharp&family=Alegreya:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#121c17;--panel:#1b2a22;--line:#34503f;--ink:#ece6d3;--mute:#9db0a1;--gold:#e3a63a;--moss:#5f9a6b;--ember:#c4553a;--sky:#6fa3c4;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 Alegreya,Georgia,serif}
+h1,h2,h3{font-family:MedievalSharp,Georgia,serif;font-weight:400;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.app{max-width:520px;margin:0 auto;padding:0 16px 96px}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:14px 0 10px;border-bottom:1px solid var(--line)}
+.hero{display:flex;gap:12px;align-items:center}
+.avatar{width:52px;height:52px;border-radius:50%;background:var(--moss);display:grid;place-items:center;font-size:28px;border:2px solid var(--gold)}
+.hero h1{font-size:22px;line-height:1.1}
+.hero small{color:var(--mute)}
+.bar{height:14px;background:#0c130f;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--moss),var(--gold));width:0;transition:width .5s}
+.xp{display:flex;justify-content:space-between;color:var(--mute);font-size:14px;margin-top:3px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);z-index:6}
+nav div{display:flex;width:100%;max-width:520px}
+nav button{flex:1;background:none;border:0;padding:10px 4px;color:var(--mute);font-size:15px}
+nav button span{display:block;font-size:22px}
+nav button[aria-selected=true]{color:var(--gold)}
+main{padding-top:16px}
+h2{font-size:24px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px}
+.row.done{opacity:.6}
+.row.done .nm{text-decoration:line-through}
+.row .nm{flex:1;min-width:0}
+.row .nm b{display:block;font-weight:700}
+.row .nm small{color:var(--mute)}
+.chk{width:30px;height:30px;accent-color:var(--gold);flex:none}
+.tag{font-size:13px;padding:1px 8px;border-radius:10px;border:1px solid}
+.t-f{color:var(--moss)}.t-m{color:var(--gold)}.t-d{color:var(--ember)}
+.btn{background:var(--gold);color:#1a1405;border:0;border-radius:8px;padding:10px 16px;font-weight:700}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+form{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:14px;margin:10px 0}
+label{display:block;margin:8px 0 3px;color:var(--mute);font-size:15px}
+input[type=text],textarea,select{width:100%;background:#0c130f;border:1px solid var(--line);border-radius:8px;padding:9px}
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.days label{margin:0;display:flex;align-items:center;gap:4px;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+.empty{color:var(--mute);text-align:center;padding:24px 8px}
+.chart{display:flex;gap:8px;align-items:flex-end;height:140px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 12px 8px}
+.chart div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:13px;color:var(--mute)}
+.chart i{display:block;width:100%;background:var(--moss);border-radius:4px 4px 0 0;min-height:2px}
+.chart .hoje i{background:var(--gold)}
+.trail{position:relative;margin:8px 0 0;padding:0}
+.trail::before{content:"";position:absolute;left:50%;top:10px;bottom:10px;border-left:3px dashed var(--line)}
+.node{position:relative;display:flex;margin-bottom:18px}
+.node:nth-child(odd){justify-content:flex-start;padding-right:54%}
+.node:nth-child(even){justify-content:flex-end;padding-left:54%}
+.node button{display:flex;align-items:center;gap:8px;background:var(--panel);border:2px solid var(--moss);border-radius:12px;padding:8px 10px;text-align:left;width:100%}
+.node button .ic{font-size:26px}
+.node button small{display:block;color:var(--mute);line-height:1.1}
+.node.lock button{border-color:var(--line);color:var(--mute);filter:grayscale(1)}
+.node.now button{border-color:var(--gold);box-shadow:0 0 14px #e3a63a55}
+.scene{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:14px;margin-bottom:14px}
+.scene p{margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--gold);color:#1a1405;padding:10px 16px;border-radius:10px;font-weight:700;z-index:9;max-width:90%;text-align:center}
+.foot{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}
+.note{color:var(--mute);font-size:14px;margin:6px 0 12px}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="hero">
+    <div class="avatar" aria-hidden="true">🛡️</div>
+    <div style="flex:1">
+      <h1>Aventureiro, nível <span id="lv">1</span></h1>
+      <small id="dt"></small>
+    </div>
+  </div>
+  <div class="bar" role="progressbar" aria-label="Barra de XP"><i id="xpb"></i></div>
+  <div class="xp"><span id="xpt"></span><span id="xpn"></span></div>
+</header>
+<main id="main"></main>
+</div>
+<nav><div role="tablist">
+  <button role="tab" data-t="hoje"><span>📜</span>Hoje</button>
+  <button role="tab" data-t="tarefas"><span>🗒️</span>Tarefas</button>
+  <button role="tab" data-t="caminho"><span>🗺️</span>Caminho</button>
+  <button role="tab" data-t="progresso"><span>📊</span>Progresso</button>
+</div></nav>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+const XPV={f:5,m:15,d:35}, DN={f:'Fácil',m:'Médio',d:'Difícil'};
+const WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const need=l=>Math.round(100*Math.pow(1.15,l-1));
+const NODES=[
+ ['🏘️','Ambiente','Aldeia de Pedraverde','Você chega ao amanhecer. Fumaça sobe das chaminés e, além das cercas, a Floresta dos Goblins espera em silêncio.'],
+ ['⚒️','Missão','Bram, o ferreiro','“Forasteiro, meu martelo está cego de tanto uso. Mostre disciplina por alguns dias e eu forjo sua primeira espada.”'],
+ ['🐀','Combate','Rato do celeiro','Um rato enorme guincha entre os sacos de grão. Sua rotina em dia é arma suficiente: ele foge e não volta mais.'],
+ ['🌉','Ambiente','Ponte do rio','As tábuas rangem sob seus pés. Na outra margem, um caminho de terra leva até a orla da mata.'],
+ ['🟢','Combate','Slime da clareira','Uma gosma verde bloqueia a trilha. Cada hábito cumprido a faz encolher, até sobrar uma poça brilhante.'],
+ ['🧙‍♀️','Missão','Anciã Mira','“Há ervas raras na orla da floresta. Traga três e eu lhe ensino a ler os sinais dos goblins.”'],
+ ['🌲','Ambiente','Orla da floresta','As árvores fecham o céu. Ao longe, tochas pequenas se movem entre os troncos.'],
+ ['👺','Combate','Primeiro goblin','Um goblin salta do mato, mas hesita ao ver sua postura firme. O primeiro mundo está quase vencido.']
+];
+const KEY='pedraverde-proto-v1';
+let S=load();
+let tab='hoje',formOpen=false,scene=null,tform=false;
+
+function dkey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function now(){return new Date(Date.now()+S.off*864e5)}
+function seed(){
+  const h=[['Dormir e acordar no horário','Horários iguais ou pouco variados','m',[0,1,2,3,4,5,6]],
+   ['Escovar os dentes','3 vezes ao dia','f',[0,1,2,3,4,5,6]],
+   ['Passar fio dental','Ao menos uma vez ao dia','f',[0,1,2,3,4,5,6]],
+   ['Flexões','15 de manhã e 15 antes do banho','m',[0,1,2,3,4,5,6]],
+   ['Pular corda','15 minutos','m',[0,1,2,3,4,5,6]],
+   ['Ler','Nem que sejam 2 páginas','f',[0,1,2,3,4,5,6]],
+   ['Estudar Ensino Médio','2h30','d',[1,2,3,4,5]],
+   ['Estudar técnico','1h30','d',[1,2,3,4,5]],
+   ['Revisar estudos','Ao menos 2 horas','d',[0,6]]];
+  return h.map((x,i)=>({id:'h'+i,name:x[0],desc:x[1],diff:x[2],days:x[3]}));
+}
+function hist(habits,off){
+  const log={};
+  for(let k=1;k<=6;k++){
+    const d=new Date(Date.now()+(off-k)*864e5), key=dkey(d), e={};
+    habits.forEach((h,i)=>{ if(h.days.includes(d.getDay()) && ((k*7+i*3)%10)<7) e[h.id]={done:true,xp:false} });
+    log[key]=e;
+  }
+  return log;
+}
+function fresh(){const habits=seed();return{habits,tasks:[{id:'t0',name:'Organizar a mesa de estudos',done:false}],log:hist(habits,0),xp:0,off:0,n:100}}
+function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return fresh()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function lvl(){let l=1,r=S.xp;while(r>=need(l)){r-=need(l);l++}return{l,r,n:need(l)}}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
+
+function toggle(id){
+  const k=dkey(now());S.log[k]=S.log[k]||{};
+  const e=S.log[k][id]||(S.log[k][id]={done:false,xp:false});
+  if(!e.done){
+    e.done=true;
+    if(!e.xp){
+      e.xp=true;const before=lvl().l;
+      S.xp+=XPV[S.habits.find(h=>h.id===id).diff];
+      const a=lvl().l;
+      if(a>before){const nd=NODES[Math.min(a,NODES.length)-1];toast('Nível '+a+'! Novo ponto na trilha: '+nd[2])}
+    }
+  } else e.done=false;
+  save();render();
+}
+function render(){
+  const L=lvl();
+  document.getElementById('lv').textContent=L.l;
+  document.getElementById('xpb').style.width=(L.r/L.n*100)+'%';
+  document.getElementById('xpt').textContent=L.r+' / '+L.n+' XP';
+  document.getElementById('xpn').textContent='Total: '+S.xp+' XP';
+  const d=now();document.getElementById('dt').textContent=WD[d.getDay()]+', '+d.toLocaleDateString('pt-BR');
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
+  const m=document.getElementById('main');
+  m.innerHTML=({hoje:vHoje,tarefas:vTarefas,caminho:vCaminho,progresso:vProg})[tab]();
+}
+function vHoje(){
+  const d=now(),k=dkey(d),list=S.habits.filter(h=>h.days.includes(d.getDay()));
+  const rows=list.map(h=>{const e=(S.log[k]||{})[h.id];const done=e&&e.done;
+    return `<div class="row ${done?'done':''}"><input class="chk" type="checkbox" aria-label="Marcar ${esc(h.name)}" ${done?'checked':''} onchange="toggle('${h.id}')">
+    <div class="nm"><b>${esc(h.name)}</b>${h.desc?`<small>${esc(h.desc)}</small>`:''}</div>
+    <span class="tag t-${h.diff}">${DN[h.diff]} +${XPV[h.diff]}</span></div>`}).join('');
+  const dayChk=[0,1,2,3,4,5,6].map(i=>`<label><input type="checkbox" name="dia" value="${i}" checked>${WD[i]}</label>`).join('');
+  const form=formOpen?`<form onsubmit="addHabit(event)"><h3>Novo hábito</h3>
+    <label for="hn">Nome</label><input id="hn" type="text" required maxlength="50">
+    <label for="hdsc">Descrição</label><textarea id="hdsc" rows="2" maxlength="120"></textarea>
+    <label for="hf">Dificuldade</label><select id="hf"><option value="f">Fácil (5 XP)</option><option value="m">Médio (15 XP)</option><option value="d">Difícil (35 XP)</option></select>
+    <label>Repete nos dias</label><div class="days">${dayChk}</div>
+    <div class="foot"><button class="btn" type="submit">Criar hábito</button><button class="btn ghost" type="button" onclick="formOpen=false;render()">Cancelar</button></div></form>`:'';
+  return `<h2>Hábitos de hoje</h2>
+   ${formOpen?'':'<button class="btn" onclick="formOpen=true;render()">Novo hábito</button>'}${form}
+   <div style="margin-top:12px">${rows||'<div class="empty">Nenhum hábito se repete hoje. Crie um para começar a jornada.</div>'}</div>
+   <div class="foot"><button class="btn ghost" onclick="S.off++;save();render()">Avançar um dia (demonstração)</button><button class="btn ghost" onclick="S=fresh();save();render()">Reiniciar demonstração</button></div>
+   <p class="note">XP só na primeira marcação de cada hábito no dia. Desmarcar não devolve nem repete o XP.</p>`;
+}
+function addHabit(ev){
+  ev.preventDefault();
+  const days=[...document.querySelectorAll('input[name=dia]:checked')].map(x=>+x.value);
+  if(!days.length){toast('Escolha ao menos um dia');return}
+  S.habits.push({id:'h'+(S.n++),name:document.getElementById('hn').value.trim(),desc:document.getElementById('hdsc').value.trim(),diff:document.getElementById('hf').value,days});
+  formOpen=false;save();render();
+}
+function vTarefas(){
+  const rows=S.tasks.map(t=>`<div class="row ${t.done?'done':''}"><input class="chk" type="checkbox" aria-label="Concluir ${esc(t.name)}" ${t.done?'checked':''} onchange="tt('${t.id}')"><div class="nm"><b>${esc(t.name)}</b></div></div>`).join('');
+  return `<h2>Lista de tarefas</h2>
+   <form onsubmit="addTask(event)" style="display:flex;gap:8px;border-color:var(--line)"><input id="tn" type="text" required maxlength="60" placeholder="Nova tarefa" aria-label="Nova tarefa" style="flex:1"><button class="btn" type="submit">Adicionar</button></form>
+   ${rows||'<div class="empty">Sem tarefas por aqui. Adicione a primeira.</div>'}
+   <p class="note">Nesta versão, tarefas ainda não dão XP. Essa regra falta ser decidida.</p>`;
+}
+function addTask(e){e.preventDefault();const i=document.getElementById('tn');S.tasks.push({id:'t'+(S.n++),name:i.value.trim(),done:false});save();render()}
+function tt(id){const t=S.tasks.find(x=>x.id===id);t.done=!t.done;save();render()}
+function vCaminho(){
+  const L=lvl().l;
+  const sc=scene!==null&&scene<L?`<div class="scene"><h3>${NODES[scene][0]} ${NODES[scene][2]}</h3><small style="color:var(--mute)">${NODES[scene][1]}</small><p>${NODES[scene][3]}</p></div>`:'';
+  const ns=NODES.map((n,i)=>{const open=i<L,cur=i===Math.min(L,NODES.length)-1;
+    return `<li class="node ${open?'':'lock'} ${cur?'now':''}" style="list-style:none"><button ${open?'':'disabled'} onclick="scene=${i};render()"><span class="ic">${open?n[0]:'🔒'}</span><span>${open?n[2]:'Bloqueado'}<small>${open?n[1]:'Nível '+(i+1)}</small></span></button></li>`}).join('');
+  return `<h2>Caminho: Aldeia e floresta</h2><p class="note">Cada nível destrava o próximo ponto da trilha. Toque em um ponto para ver a cena.</p>${sc}<ul class="trail" style="padding:0">${ns}</ul>`;
+}
+function vProg(){
+  const bars=[];
+  for(let k=6;k>=0;k--){
+    const d=new Date(Date.now()+(S.off-k)*864e5),key=dkey(d),sch=S.habits.filter(h=>h.days.includes(d.getDay()));
+    const done=sch.filter(h=>((S.log[key]||{})[h.id]||{}).done).length;
+    const p=sch.length?Math.round(done/sch.length*100):0;
+    bars.push(`<div class="${k===0?'hoje':''}"><span>${p}%</span><i style="height:${p*0.8}px"></i><span>${WD[d.getDay()]}</span></div>`);
+  }
+  const k=dkey(now()),d=now(),sch=S.habits.filter(h=>h.days.includes(d.getDay()));
+  const done=sch.filter(h=>((S.log[k]||{})[h.id]||{}).done).length;
+  return `<h2>Progresso</h2><p class="note">Hábitos concluídos por dia, em relação aos que se repetiam naquele dia. Os seis dias anteriores são dados de exemplo.</p>
+   <div class="chart" role="img" aria-label="Gráfico dos últimos 7 dias">${bars.join('')}</div>
+   <div class="row" style="margin-top:12px"><div class="nm"><b>Hoje</b><small>${done} de ${sch.length} hábitos concluídos</small></div></div>`;
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render();window.scrollTo(0,0)});
+render();
+</script>
+</body>
+</html>
