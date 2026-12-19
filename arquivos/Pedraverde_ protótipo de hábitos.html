@@ -45,7 +45,7 @@ h2{font-size:24px;margin-bottom:10px}
 .btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
 form{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:14px;margin:10px 0}
 label{display:block;margin:8px 0 3px;color:var(--mute);font-size:15px}
-input[type=text],textarea,select{width:100%;background:#0c130f;border:1px solid var(--line);border-radius:8px;padding:9px}
+input[type=text],input[type=date],textarea,select{width:100%;background:#0c130f;border:1px solid var(--line);border-radius:8px;padding:9px}
 .days{display:flex;gap:6px;flex-wrap:wrap}
 .days label{margin:0;display:flex;align-items:center;gap:4px;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
 .empty{color:var(--mute);text-align:center;padding:24px 8px}
@@ -68,6 +68,14 @@ input[type=text],textarea,select{width:100%;background:#0c130f;border:1px solid 
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--gold);color:#1a1405;padding:10px 16px;border-radius:10px;font-weight:700;z-index:9;max-width:90%;text-align:center}
 .foot{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}
 .note{color:var(--mute);font-size:14px;margin:6px 0 12px}
+.t-x{color:#b58ae0}
+.row .nm small{display:block}
+.row .nm small.late{color:var(--ember)}
+.del{background:none;border:1px solid var(--line);border-radius:8px;padding:4px 8px;flex:none}
+.del.arm{border-color:var(--ember);color:var(--ember)}
+.map{position:relative;border-radius:12px;overflow:hidden;padding:14px 10px 2px;border:1px solid var(--line)}
+.mapbg{position:absolute;inset:0;width:100%;height:100%}
+.map .trail::before{border-left-color:#efe3b0}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 </head>
@@ -95,7 +103,7 @@ input[type=text],textarea,select{width:100%;background:#0c130f;border:1px solid 
 <div id="toast" class="toast" hidden></div>
 
 <script>
-const XPV={f:5,m:15,d:35}, DN={f:'Fácil',m:'Médio',d:'Difícil'};
+const XPV={f:5,m:15,d:35,x:50}, DN={f:'Fácil',m:'Médio',d:'Difícil',x:'Muito difícil'};
 const WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const need=l=>Math.round(100*Math.pow(1.15,l-1));
 const NODES=[
@@ -109,7 +117,7 @@ const NODES=[
  ['👺','Combate','Primeiro goblin','Um goblin salta do mato, mas hesita ao ver sua postura firme. O primeiro mundo está quase vencido.']
 ];
 const KEY='pedraverde-proto-v1';
-let S=load();
+let S=load();S.tasks.forEach(t=>{t.diff=t.diff||'x';t.desc=t.desc||'';t.due=t.due||'';t.xp=t.xp||t.done});let arm=null;
 let tab='hoje',formOpen=false,scene=null,tform=false;
 
 function dkey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -135,23 +143,26 @@ function hist(habits,off){
   }
   return log;
 }
-function fresh(){const habits=seed();return{habits,tasks:[{id:'t0',name:'Organizar a mesa de estudos',done:false}],log:hist(habits,0),xp:0,off:0,n:100}}
+function fresh(){const habits=seed();return{habits,tasks:[{id:'t0',name:'Organizar a mesa de estudos',desc:'Deixar tudo pronto para a semana',diff:'x',due:'',done:false,xp:false}],log:hist(habits,0),xp:0,off:0,n:100}}
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return fresh()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function lvl(){let l=1,r=S.xp;while(r>=need(l)){r-=need(l);l++}return{l,r,n:need(l)}}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
+function gain(v){const b=lvl().l;S.xp+=v;const a=lvl().l;if(a>b){const nd=NODES[Math.min(a,NODES.length)-1];toast('Nível '+a+'! Novo ponto na trilha: '+nd[2])}}
+function delBtn(t,id){const k=t+id;return arm===k?`<button class="del arm" onclick="del('${t}','${id}')">Excluir?</button>`:`<button class="del" aria-label="Excluir" onclick="arm='${k}';render()">🗑️</button>`}
+function del(t,id){if(t==='h')S.habits=S.habits.filter(x=>x.id!==id);else S.tasks=S.tasks.filter(x=>x.id!==id);arm=null;save();render()}
 function toggle(id){
   const k=dkey(now());S.log[k]=S.log[k]||{};
   const e=S.log[k][id]||(S.log[k][id]={done:false,xp:false});
   if(!e.done){
     e.done=true;
     if(!e.xp){
-      e.xp=true;const before=lvl().l;
-      S.xp+=XPV[S.habits.find(h=>h.id===id).diff];
-      const a=lvl().l;
-      if(a>before){const nd=NODES[Math.min(a,NODES.length)-1];toast('Nível '+a+'! Novo ponto na trilha: '+nd[2])}
+      e.xp=true;gain(XPV[S.habits.find(h=>h.id===id).diff]);
+      
+      
+      
     }
   } else e.done=false;
   save();render();
@@ -172,7 +183,7 @@ function vHoje(){
   const rows=list.map(h=>{const e=(S.log[k]||{})[h.id];const done=e&&e.done;
     return `<div class="row ${done?'done':''}"><input class="chk" type="checkbox" aria-label="Marcar ${esc(h.name)}" ${done?'checked':''} onchange="toggle('${h.id}')">
     <div class="nm"><b>${esc(h.name)}</b>${h.desc?`<small>${esc(h.desc)}</small>`:''}</div>
-    <span class="tag t-${h.diff}">${DN[h.diff]} +${XPV[h.diff]}</span></div>`}).join('');
+    <span class="tag t-${h.diff}">${DN[h.diff]} +${XPV[h.diff]}</span>${delBtn('h',h.id)}</div>`}).join('');
   const dayChk=[0,1,2,3,4,5,6].map(i=>`<label><input type="checkbox" name="dia" value="${i}" checked>${WD[i]}</label>`).join('');
   const form=formOpen?`<form onsubmit="addHabit(event)"><h3>Novo hábito</h3>
     <label for="hn">Nome</label><input id="hn" type="text" required maxlength="50">
@@ -194,20 +205,39 @@ function addHabit(ev){
   formOpen=false;save();render();
 }
 function vTarefas(){
-  const rows=S.tasks.map(t=>`<div class="row ${t.done?'done':''}"><input class="chk" type="checkbox" aria-label="Concluir ${esc(t.name)}" ${t.done?'checked':''} onchange="tt('${t.id}')"><div class="nm"><b>${esc(t.name)}</b></div></div>`).join('');
+  const rows=S.tasks.map(t=>{const od=t.due&&!t.done&&t.due<dkey(now());return `<div class="row ${t.done?'done':''}"><input class="chk" type="checkbox" aria-label="Concluir ${esc(t.name)}" ${t.done?'checked':''} onchange="tt('${t.id}')"><div class="nm"><b>${esc(t.name)}</b>${t.desc?`<small>${esc(t.desc)}</small>`:''}${t.due?`<small class="${od?'late':''}">Até ${t.due.split('-').reverse().join('/')}${od?' (atrasada)':''}</small>`:''}</div><span class="tag t-${t.diff}">${DN[t.diff]} +${XPV[t.diff]}</span>${delBtn('t',t.id)}</div>`}).join('');
   return `<h2>Lista de tarefas</h2>
-   <form onsubmit="addTask(event)" style="display:flex;gap:8px;border-color:var(--line)"><input id="tn" type="text" required maxlength="60" placeholder="Nova tarefa" aria-label="Nova tarefa" style="flex:1"><button class="btn" type="submit">Adicionar</button></form>
+   ${tform?`<form onsubmit="addTask(event)"><h3>Nova tarefa</h3><label for="tn">Nome</label><input id="tn" type="text" required maxlength="60"><label for="td">Descrição</label><textarea id="td" rows="2" maxlength="120"></textarea><label for="tf">Dificuldade</label><select id="tf"><option value="f">Fácil (5 XP)</option><option value="m">Médio (15 XP)</option><option value="d">Difícil (35 XP)</option><option value="x">Muito difícil (50 XP)</option></select><label for="tdue">Dia limite (opcional)</label><input id="tdue" type="date"><div class="foot"><button class="btn" type="submit">Criar tarefa</button><button class="btn ghost" type="button" onclick="tform=false;render()">Cancelar</button></div></form>`:'<button class="btn" style="margin-bottom:12px" onclick="tform=true;render()">Nova tarefa</button>'}
    ${rows||'<div class="empty">Sem tarefas por aqui. Adicione a primeira.</div>'}
-   <p class="note">Nesta versão, tarefas ainda não dão XP. Essa regra falta ser decidida.</p>`;
+   <p class="note">Tarefas dão XP uma única vez, na primeira conclusão. O dia limite é opcional e não tira XP.</p>`;
 }
-function addTask(e){e.preventDefault();const i=document.getElementById('tn');S.tasks.push({id:'t'+(S.n++),name:i.value.trim(),done:false});save();render()}
-function tt(id){const t=S.tasks.find(x=>x.id===id);t.done=!t.done;save();render()}
+function addTask(e){e.preventDefault();S.tasks.push({id:'t'+(S.n++),name:document.getElementById('tn').value.trim(),desc:document.getElementById('td').value.trim(),diff:document.getElementById('tf').value,due:document.getElementById('tdue').value,done:false,xp:false});tform=false;save();render()}
+function tt(id){const t=S.tasks.find(x=>x.id===id);if(!t.done){t.done=true;if(!t.xp){t.xp=true;gain(XPV[t.diff])}}else t.done=false;save();render()}
+function mapSvg(){
+  let r=7;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
+  let t='<rect width="400" height="600" fill="#5a9a4a"/><ellipse cx="200" cy="105" rx="110" ry="70" fill="#b9a56f" opacity=".55"/>';
+  for(let i=0;i<4;i++)t+=`<rect x="${120+i*40}" y="340" width="36" height="80" rx="3" fill="${i%2?'#8bbb62':'#79ad55'}"/>`;
+  t+='<path d="M0 285 C80 262 140 312 220 285 S350 262 400 288 L400 322 C340 298 280 332 200 318 S60 290 0 322 Z" fill="#4f8fb8"/><rect x="172" y="282" width="56" height="40" rx="3" fill="#8a6a42"/>';
+  for(let i=0;i<5;i++)t+=`<line x1="${180+i*10}" y1="282" x2="${180+i*10}" y2="322" stroke="#6b4f2e" stroke-width="2"/>`;
+  [[120,55,46,34],[185,70,52,38],[245,55,38,30],[135,115,42,32],[200,125,48,34],[255,110,34,30]].forEach(h=>{t+=`<rect x="${h[0]}" y="${h[1]}" width="${h[2]}" height="${h[3]}" rx="2" fill="#a0583a"/><rect x="${h[0]}" y="${h[1]}" width="${h[2]}" height="${h[3]/2}" rx="2" fill="#b9694a"/><line x1="${h[0]}" y1="${h[1]+h[3]/2}" x2="${h[0]+h[2]}" y2="${h[1]+h[3]/2}" stroke="#6e3a25" stroke-width="2"/>`});
+  for(let i=0;i<330;i++){
+    const x=rnd()*400,y=rnd()*600;
+    if(x>95&&x<305&&y>35&&y<195)continue;
+    if(y>262&&y<345)continue;
+    if(x>110&&x<290&&y>325&&y<435)continue;
+    const edge=x<70||x>330||y>450||y<25;
+    if(rnd()>(edge?.85:.05))continue;
+    const rr=9+rnd()*9;
+    t+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${rr.toFixed(0)}" fill="${rnd()>.5?'#2f6b3a':'#255a31'}"/><circle cx="${(x-rr/4).toFixed(0)}" cy="${(y-rr/4).toFixed(0)}" r="${(rr/2).toFixed(0)}" fill="#3f8a4a" opacity=".6"/>`;
+  }
+  return `<svg class="mapbg" viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${t}</svg>`;
+}
 function vCaminho(){
   const L=lvl().l;
   const sc=scene!==null&&scene<L?`<div class="scene"><h3>${NODES[scene][0]} ${NODES[scene][2]}</h3><small style="color:var(--mute)">${NODES[scene][1]}</small><p>${NODES[scene][3]}</p></div>`:'';
   const ns=NODES.map((n,i)=>{const open=i<L,cur=i===Math.min(L,NODES.length)-1;
     return `<li class="node ${open?'':'lock'} ${cur?'now':''}" style="list-style:none"><button ${open?'':'disabled'} onclick="scene=${i};render()"><span class="ic">${open?n[0]:'🔒'}</span><span>${open?n[2]:'Bloqueado'}<small>${open?n[1]:'Nível '+(i+1)}</small></span></button></li>`}).join('');
-  return `<h2>Caminho: Aldeia e floresta</h2><p class="note">Cada nível destrava o próximo ponto da trilha. Toque em um ponto para ver a cena.</p>${sc}<ul class="trail" style="padding:0">${ns}</ul>`;
+  return `<h2>Caminho: Aldeia e floresta</h2><p class="note">Cada nível destrava o próximo ponto da trilha. Toque em um ponto para ver a cena.</p>${sc}<div class="map">${mapSvg()}<ul class="trail" style="padding:0">${ns}</ul></div>`;
 }
 function vProg(){
   const bars=[];
@@ -223,7 +253,7 @@ function vProg(){
    <div class="chart" role="img" aria-label="Gráfico dos últimos 7 dias">${bars.join('')}</div>
    <div class="row" style="margin-top:12px"><div class="nm"><b>Hoje</b><small>${done} de ${sch.length} hábitos concluídos</small></div></div>`;
 }
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render();window.scrollTo(0,0)});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;arm=null;render();window.scrollTo(0,0)});
 render();
 </script>
 </body>
