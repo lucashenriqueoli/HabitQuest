@@ -1,0 +1,14 @@
+{
+  "name": "@pedraverde/shared",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}
