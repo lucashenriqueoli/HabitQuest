@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { XP_BY_DIFFICULTY, type Habit } from '@pedraverde/shared';
+import { DeleteButton } from './DeleteButton';
 
 const LABEL = { easy: 'Fácil', medium: 'Médio', hard: 'Difícil' } as const;
 
@@ -11,7 +11,6 @@ interface Props {
 }
 
 export function HabitRow({ habit, done, onToggle, onRemove }: Props) {
-  const [armed, setArmed] = useState(false);
   const style = habit.color
     ? { background: `${habit.color}38`, borderColor: habit.color }
     : undefined;
@@ -32,13 +31,7 @@ export function HabitRow({ habit, done, onToggle, onRemove }: Props) {
       <span className={`tag t-${habit.difficulty}`}>
         {LABEL[habit.difficulty]} +{XP_BY_DIFFICULTY[habit.difficulty]}
       </span>
-      {armed ? (
-        <button className="del arm" onClick={onRemove}>Excluir?</button>
-      ) : (
-        <button className="del" aria-label={`Excluir ${habit.name}`} onClick={() => setArmed(true)}>
-          🗑️
-        </button>
-      )}
+      <DeleteButton name={habit.name} onConfirm={onRemove} />
     </div>
   );
 }

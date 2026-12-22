@@ -40,3 +40,19 @@ input[type=text],textarea,select{width:100%;background:var(--field);border:1px s
 .foot{display:flex;gap:8px;margin-top:14px}
 .empty{color:var(--mute);text-align:center;padding:24px 8px}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+.app{padding-bottom:90px}
+.t-veryHard{color:#b58ae0}
+.late{color:var(--ember)}
+.login{text-align:center;padding-top:20vh}
+.login h1{font-family:MedievalSharp,Georgia,serif;font-weight:400;font-size:42px;margin:0}
+.login .btn{display:inline-block;text-decoration:none;margin-top:16px}
+.user{display:flex;justify-content:flex-end;align-items:center;gap:8px;color:var(--mute);font-size:14px;margin-bottom:8px}
+.newlist form{display:flex;gap:8px}
+.tasklist{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}
+.tasklist-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.tasklist-head h3{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
+.count{color:var(--mute);font-size:14px}
+input[type=date]{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs button{flex:1;max-width:160px;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:8px;color:var(--mute);font-size:14px}
+.tabs button[aria-current]{color:var(--gold)}

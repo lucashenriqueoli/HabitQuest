@@ -82,8 +82,6 @@ tarefas, melhorar sono, estudo, exercício, água, alimentação e leitura.
 ## 3. Decisões em aberto
 
 - Sons: viável com Web Audio (sons sintetizados) ou arquivos de áudio, com liga/desliga em Ajustes. Não decidido.
-- Como o login será feito (opção simples primeiro, se o tempo apertar).
-- Modelo de dados do banco e como edições de dias de um hábito afetam o histórico (o passado deve valer como estava).
 
 ## 4. Stack
 
@@ -136,16 +134,16 @@ Dia 1: pouco aproveitado (conceito e protótipo). A divisão abaixo foi **propos
 
 ## 8. Estado atual do código (atualizar a cada entrega)
 
-- Feito: dias 2 e 3 (código do dia 3 entregue, **aguardando teste**).
-- Banco D1 `pedraverde-db`: `habits`, `habit_schedules` (dias com data de início) e `habit_logs`
-  (uma linha por hábito por dia; XP gravado só na primeira marcação). Excluir apenas arquiva.
-- API: `GET /api/state`, `POST /api/habits`, `DELETE /api/habits/:id`, `PUT /api/habits/:id/today`.
-  Dia e XP decididos no servidor (fuso fixo `America/Sao_Paulo` até existir login).
-- O site (`habitquest`) repassa `/api` para `pedraverde-api` por service binding. Publicar a API antes do site.
-- **Sem login:** quem tiver a URL lê e altera os dados. Usar só dados de teste.
-- Não feito: editar hábito, abas Tarefas, Caminho, Progresso, Perfil e Ajustes, tema claro, login,
-  testes e ferramentas de qualidade.
-- Próximo passo: dia 4 (login, dados por usuário, tarefas com XP).
+- Testado e publicado: dias 2 e 3.
+- Entregue, **aguardando teste**: login com Google, dados por usuário, aba Tarefas com listas nomeadas.
+- Login: OAuth no Worker, sem bibliotecas; sessão de 30 dias em cookie HttpOnly; no banco fica só o hash.
+  Segredos `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` (local: `apps/api/.dev.vars`, com `APP_URL`).
+- Banco: `users`, `sessions`, `habits` (+`user_id`), `habit_schedules`, `habit_logs`, `task_lists`, `tasks`.
+- Toda consulta filtra pelo dono. Excluir apenas arquiva, e o XP ganho fica.
+- Fuso ainda fixo em `America/Sao_Paulo`.
+- Não feito: editar hábito/tarefa, abas Caminho, Progresso, Perfil e Ajustes, tema claro, testes e
+  ferramentas de qualidade.
+- Próximo passo: gamificação (Caminho, Perfil, gráfico de progresso).
 
 ## 9. Como o protótipo está organizado
 
