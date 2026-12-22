@@ -1,5 +1,17 @@
 {
   "name": "pedraverde-api",
   "main": "src/index.ts",
-  "compatibility_date": "2026-06-01"
+  "compatibility_date": "2026-06-01",
+  // Sem endereço público próprio: só o Worker do site (habitquest) chama esta API.
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "TIMEZONE": "America/Sao_Paulo" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pedraverde-db",
+      "database_id": "9e072a2f-cd9e-4e9c-94a8-41106883d52b"
+    }
+  ],
+  "observability": { "enabled": true }
 }
