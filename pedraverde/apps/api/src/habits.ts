@@ -1,5 +1,6 @@
 import { XP_BY_DIFFICULTY, type Habit, type HabitToday, type HabitDifficulty } from '@pedraverde/shared';
 import { weekdayOf } from './date';
+import { MAX_HABITS } from './limits';
 
 interface HabitRecord {
   id: string;
@@ -34,14 +35,19 @@ export async function getHabits(db: D1Database, userId: string, today: string): 
 export async function createHabit(db: D1Database, userId: string, habit: Omit<Habit, 'id'>, today: string) {
   const id = crypto.randomUUID();
   // batch = transação: ou grava as duas linhas, ou nenhuma.
-  await db.batch([
+  // A contagem e a inserção são um comando só: dois pedidos juntos não furam o teto.
+  const [inserted] = await db.batch([
     db
-      .prepare('INSERT INTO habits (id, user_id, name, description, difficulty, color, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, userId, habit.name, habit.description, habit.difficulty, habit.color, new Date().toISOString()),
+      .prepare(
+        `INSERT INTO habits (id, user_id, name, description, difficulty, color, created_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE (SELECT COUNT(*) FROM habits WHERE user_id = ?2) < ?8`,
+      )
+      .bind(id, userId, habit.name, habit.description, habit.difficulty, habit.color, new Date().toISOString(), MAX_HABITS),
     db
-      .prepare('INSERT INTO habit_schedules (habit_id, valid_from, days) VALUES (?, ?, ?)')
-      .bind(id, today, JSON.stringify(habit.days)),
+      .prepare('INSERT INTO habit_schedules (habit_id, valid_from, days) SELECT id, ?, ? FROM habits WHERE id = ?')
+      .bind(today, JSON.stringify(habit.days), id),
   ]);
+  return (inserted?.meta.changes ?? 0) > 0;
 }
 
 /** Devolve false se o hábito não existe. */

@@ -142,6 +142,9 @@ Dia 1: pouco aproveitado (conceito e protótipo). A divisão abaixo foi **propos
   Segredos `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` (local: `apps/api/.dev.vars`, com `APP_URL`).
 - Banco: `users`, `sessions`, `habits` (+`user_id`), `habit_schedules`, `habit_logs`, `task_lists`, `tasks`.
 - Toda consulta filtra pelo dono. Excluir apenas arquiva, e o XP ganho fica.
+- Segurança: tetos por conta (`apps/api/src/limits.ts`), limite de requisições por IP (`ratelimits` no
+  wrangler da API: `LOGIN_LIMIT` e `API_LIMIT`) e cabeçalhos em `apps/web/public/_headers` (CSP: sem
+  script inline nem recursos de outros domínios).
 - Fuso ainda fixo em `America/Sao_Paulo`.
 - Testes da API em `apps/api/test` (acesso, sessão, dados inválidos, XP, datas), com SQLite no lugar do D1.
   Precisam de Node 22.13+. Rodar com `pnpm test`.

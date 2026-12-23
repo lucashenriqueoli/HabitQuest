@@ -14,6 +14,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const { method } = request;
   const route = `${method} ${pathname}`;
 
+  // Limite por endereço IP, antes de qualquer acesso ao banco.
+  const limiter = pathname.startsWith('/api/auth/') ? env.LOGIN_LIMIT : env.API_LIMIT;
+  const { success } = await limiter.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' });
+  if (!success) return fail(429, 'Muitos pedidos. Espere um minuto e tente de novo.');
+
   // Rotas abertas: servem justamente para quem ainda não entrou.
   if (route === 'GET /api/health') return Response.json({ ok: true });
   if (route === 'GET /api/auth/login') return login(request, env);
@@ -50,14 +55,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (route === 'POST /api/habits') {
     const habit = parseNewHabit(await readJson(request));
     if (!habit) return fail(400, 'Dados do hábito inválidos');
-    await createHabit(db, user.id, habit, today);
+    if (!(await createHabit(db, user.id, habit, today))) return fail(409, 'Você atingiu o limite de hábitos');
     return state(201);
   }
 
   if (route === 'POST /api/lists') {
     const name = parseListName(await readJson(request));
     if (!name) return fail(400, 'Nome de lista inválido');
-    await createList(db, user.id, name);
+    if (!(await createList(db, user.id, name))) return fail(409, 'Você atingiu o limite de listas');
     return state(201);
   }
 
@@ -73,7 +78,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (target === 'POST lists/tasks') {
     const task = parseNewTask(await readJson(request));
     if (!task) return fail(400, 'Dados da tarefa inválidos');
-    return stateIf(await createTask(db, user.id, id, task));
+    const result = await createTask(db, user.id, id, task);
+    if (result === 'full') return fail(409, 'Você atingiu o limite de tarefas');
+    return stateIf(result === 'ok');
   }
 
   if (target === 'PUT habits/today' || target === 'PUT tasks/done') {
@@ -91,11 +98,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(request, env): Promise<Response> {
+    let response: Response;
     try {
-      return await handle(request, env);
+      response = await handle(request, env);
     } catch (error) {
       console.error(error);
-      return fail(500, 'Erro no servidor');
+      response = fail(500, 'Erro no servidor');
     }
+    // Respostas da API são pessoais: nada de cache nem de adivinhar o tipo.
+    const secured = new Response(response.body, response);
+    secured.headers.set('X-Content-Type-Options', 'nosniff');
+    secured.headers.set('Cache-Control', 'private, no-store');
+    return secured;
   },
 } satisfies ExportedHandler<Env>;

@@ -1,4 +1,5 @@
 import { XP_BY_DIFFICULTY, type Difficulty, type NewTask, type TaskList } from '@pedraverde/shared';
+import { MAX_LISTS, MAX_TASKS } from './limits';
 
 // Toda consulta filtra pelo dono: saber o id de algo alheio não pode dar acesso a ele.
 const OWN_LISTS = 'SELECT id FROM task_lists WHERE user_id = ? AND archived_at IS NULL';
@@ -39,10 +40,14 @@ export async function getLists(db: D1Database, userId: string): Promise<TaskList
 }
 
 export async function createList(db: D1Database, userId: string, name: string) {
-  await db
-    .prepare('INSERT INTO task_lists (id, user_id, name, created_at) VALUES (?, ?, ?, ?)')
-    .bind(crypto.randomUUID(), userId, name, new Date().toISOString())
+  const result = await db
+    .prepare(
+      `INSERT INTO task_lists (id, user_id, name, created_at)
+       SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM task_lists WHERE user_id = ?2) < ?5`,
+    )
+    .bind(crypto.randomUUID(), userId, name, new Date().toISOString(), MAX_LISTS)
     .run();
+  return result.meta.changes > 0;
 }
 
 export async function archiveList(db: D1Database, userId: string, id: string): Promise<boolean> {
@@ -53,12 +58,18 @@ export async function archiveList(db: D1Database, userId: string, id: string): P
   return result.meta.changes > 0;
 }
 
-export async function createTask(db: D1Database, userId: string, listId: string, task: NewTask): Promise<boolean> {
+export async function createTask(
+  db: D1Database,
+  userId: string,
+  listId: string,
+  task: NewTask,
+): Promise<'ok' | 'not-found' | 'full'> {
   // INSERT ... SELECT: só insere se a lista for da pessoa.
   const result = await db
     .prepare(
       `INSERT INTO tasks (id, list_id, name, description, difficulty, due_date, created_at)
-       SELECT ?, id, ?, ?, ?, ?, ? FROM task_lists WHERE id = ? AND user_id = ? AND archived_at IS NULL`,
+       SELECT ?, id, ?, ?, ?, ?, ? FROM task_lists WHERE id = ? AND user_id = ? AND archived_at IS NULL
+          AND (SELECT COUNT(*) FROM tasks t JOIN task_lists tl ON tl.id = t.list_id WHERE tl.user_id = ?) < ?`,
     )
     .bind(
       crypto.randomUUID(),
@@ -69,9 +80,13 @@ export async function createTask(db: D1Database, userId: string, listId: string,
       new Date().toISOString(),
       listId,
       userId,
+      userId,
+      MAX_TASKS,
     )
     .run();
-  return result.meta.changes > 0;
+  if (result.meta.changes > 0) return 'ok';
+  const list = await db.prepare(`${OWN_LISTS} AND id = ?`).bind(userId, listId).first();
+  return list ? 'full' : 'not-found';
 }
 
 export async function archiveTask(db: D1Database, userId: string, id: string): Promise<boolean> {

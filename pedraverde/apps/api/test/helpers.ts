@@ -25,8 +25,10 @@ function createDatabase() {
     batch: async (statements: any[]) => {
       sql.exec('BEGIN');
       try {
-        for (const s of statements) await s.run();
+        const results = [];
+        for (const s of statements) results.push(await s.run());
         sql.exec('COMMIT');
+        return results;
       } catch (error) {
         sql.exec('ROLLBACK');
         throw error;
@@ -46,7 +48,11 @@ interface Options {
 /** Cada chamada cria um app novo, com o banco vazio: um teste não interfere no outro. */
 export function createApp() {
   const { db, sql } = createDatabase();
-  const env = { DB: db, TIMEZONE: 'America/Sao_Paulo', GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'secret' };
+  const env = {
+    DB: db, TIMEZONE: 'America/Sao_Paulo', GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'secret',
+    LOGIN_LIMIT: { limit: async () => ({ success: true }) },
+    API_LIMIT: { limit: async () => ({ success: true }) },
+  };
 
   const request = (path: string, { method = 'GET', body, cookie = '', origin = ORIGIN }: Options = {}): Promise<Response> =>
     (worker as any).fetch(
@@ -75,7 +81,7 @@ export function createApp() {
     return response.json();
   }
 
-  return { sql, request, signIn, send };
+  return { env, sql, request, signIn, send };
 }
 
 export const HABIT = { name: 'Ler', description: '', difficulty: 'easy', color: '', days: [0, 1, 2, 3, 4, 5, 6] };
