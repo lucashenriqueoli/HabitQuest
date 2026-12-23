@@ -143,7 +143,9 @@ Dia 1: pouco aproveitado (conceito e protótipo). A divisão abaixo foi **propos
 - Banco: `users`, `sessions`, `habits` (+`user_id`), `habit_schedules`, `habit_logs`, `task_lists`, `tasks`.
 - Toda consulta filtra pelo dono. Excluir apenas arquiva, e o XP ganho fica.
 - Fuso ainda fixo em `America/Sao_Paulo`.
-- Não feito: editar hábito/tarefa, abas Caminho e Progresso, testes e
+- Testes da API em `apps/api/test` (acesso, sessão, dados inválidos, XP, datas), com SQLite no lugar do D1.
+  Precisam de Node 22.13+. Rodar com `pnpm test`.
+- Não feito: editar hábito/tarefa, abas Caminho e Progresso, testes de tela e e2e, e
   ferramentas de qualidade.
 - Próximo passo: gamificação (Caminho e gráfico de progresso).
 
