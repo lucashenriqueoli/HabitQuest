@@ -10,7 +10,11 @@ async function api(path: string, method = 'GET', body?: unknown): Promise<AppSta
     body: body ? JSON.stringify(body) : undefined,
   });
   if (response.status === 401) throw new Unauthorized();
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) {
+    // Erros 4xx trazem uma mensagem feita para a pessoa ler.
+    const data = response.status < 500 ? ((await response.json().catch(() => null)) as { error?: string } | null) : null;
+    throw new Error(data?.error ?? 'Não foi possível falar com o servidor. Tente de novo.');
+  }
   return (await response.json()) as AppState;
 }
 
@@ -34,7 +38,8 @@ export function useApp() {
           setState(null);
           setAnonymous(true);
         } else {
-          setError('Não foi possível falar com o servidor. Tente de novo.');
+          // TypeError = o fetch nem chegou ao servidor.
+          setError(e instanceof Error && !(e instanceof TypeError) ? e.message : 'Sem conexão. Tente de novo.');
         }
         return false;
       }
@@ -73,6 +78,10 @@ export function useApp() {
       if (response?.ok || response?.status === 401) location.assign('/');
       else setError('Não foi possível sair. Tente de novo.');
     },
+    setUsername: (username: string) => run('/profile/username', 'PUT', { username }),
+    setAvatar: (data: string) => run('/profile/avatar', 'PUT', { data }),
+    removeAvatar: () => void run('/profile/avatar', 'DELETE'),
+    showError: setError,
     addHabit: (habit: Omit<Habit, 'id'>) => create('/habits', habit),
     toggleHabit: (id: string, done: boolean) => void run(`/habits/${id}/today`, 'PUT', { done }),
     removeHabit: (id: string) => void run(`/habits/${id}`, 'DELETE'),

@@ -135,15 +135,17 @@ Dia 1: pouco aproveitado (conceito e protótipo). A divisão abaixo foi **propos
 ## 8. Estado atual do código (atualizar a cada entrega)
 
 - Testado e publicado: dias 2 e 3.
-- Entregue, **aguardando teste**: login com Google, dados por usuário, aba Tarefas com listas nomeadas.
+- Entregue: login com Google, dados por usuário, aba Tarefas com listas nomeadas (confirmar teste).
+- Entregue, **aguardando teste**: abas Perfil (username, foto, estatísticas) e Ajustes (tema, sair).
+  Foto: reduzida no navegador (256 px) e guardada no D1, tabela `avatars`. Tema salvo em localStorage.
 - Login: OAuth no Worker, sem bibliotecas; sessão de 30 dias em cookie HttpOnly; no banco fica só o hash.
   Segredos `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` (local: `apps/api/.dev.vars`, com `APP_URL`).
 - Banco: `users`, `sessions`, `habits` (+`user_id`), `habit_schedules`, `habit_logs`, `task_lists`, `tasks`.
 - Toda consulta filtra pelo dono. Excluir apenas arquiva, e o XP ganho fica.
 - Fuso ainda fixo em `America/Sao_Paulo`.
-- Não feito: editar hábito/tarefa, abas Caminho, Progresso, Perfil e Ajustes, tema claro, testes e
+- Não feito: editar hábito/tarefa, abas Caminho e Progresso, testes e
   ferramentas de qualidade.
-- Próximo passo: gamificação (Caminho, Perfil, gráfico de progresso).
+- Próximo passo: gamificação (Caminho e gráfico de progresso).
 
 ## 9. Como o protótipo está organizado
 

@@ -1,11 +1,10 @@
-import type { User } from '@pedraverde/shared';
 import { fail, type Env } from './env';
 
 // Login com Google (OAuth 2.0 / OpenID Connect, fluxo "authorization code"), sem bibliotecas.
 
 const SESSION_DAYS = 30;
 
-export interface SessionUser extends User {
+export interface SessionUser {
   id: string;
 }
 
@@ -125,10 +124,7 @@ export async function callback(request: Request, env: Env): Promise<Response> {
 export async function currentUser(request: Request, env: Env): Promise<SessionUser | null> {
   const token = readCookie(request, 'session');
   if (!token) return null;
-  return env.DB.prepare(
-    `SELECT u.id, u.name, u.email FROM sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = ? AND s.expires_at > ?`,
-  )
+  return env.DB.prepare('SELECT user_id AS id FROM sessions WHERE token_hash = ? AND expires_at > ?')
     .bind(await sha256(token), new Date().toISOString())
     .first<SessionUser>();
 }

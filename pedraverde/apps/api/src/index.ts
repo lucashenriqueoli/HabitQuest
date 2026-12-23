@@ -2,6 +2,7 @@ import { appUrl, callback, currentUser, login, logout } from './auth';
 import { todayIn } from './date';
 import { fail, type Env } from './env';
 import { archiveHabit, createHabit, setDone } from './habits';
+import { getAvatar, removeAvatar, setAvatar, setUsername } from './profile';
 import { getState } from './state';
 import { archiveList, archiveTask, createList, createTask, setTaskDone } from './tasks';
 import { parseListName, parseNewHabit, parseNewTask } from './validate';
@@ -31,10 +32,20 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const db = env.DB;
   const today = todayIn(env.TIMEZONE);
   // Toda operação devolve o estado atualizado, para o front não precisar adivinhar nada.
-  const state = async (status = 200) => Response.json(await getState(db, user, today), { status });
+  const state = async (status = 200) => Response.json(await getState(db, user, today, env.TIMEZONE), { status });
   const stateIf = async (ok: boolean) => (ok ? state() : fail(404, 'Não encontrado'));
 
   if (route === 'GET /api/state') return state();
+
+  if (route === 'PUT /api/profile/username') {
+    return (await setUsername(db, user.id, await readJson(request))) ?? state();
+  }
+  if (route === 'GET /api/profile/avatar') return getAvatar(db, user.id);
+  if (route === 'PUT /api/profile/avatar') return (await setAvatar(db, user.id, await readJson(request))) ?? state();
+  if (route === 'DELETE /api/profile/avatar') {
+    await removeAvatar(db, user.id);
+    return state();
+  }
 
   if (route === 'POST /api/habits') {
     const habit = parseNewHabit(await readJson(request));

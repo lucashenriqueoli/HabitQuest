@@ -1,10 +1,10 @@
 import type { AppState } from '@pedraverde/shared';
 import type { SessionUser } from './auth';
-import { weekdayOf } from './date';
+import { streak, todayIn, weekdayOf } from './date';
 import { getHabits } from './habits';
 import { getLists } from './tasks';
 
-export async function getState(db: D1Database, user: SessionUser, today: string): Promise<AppState> {
+export async function getState(db: D1Database, user: SessionUser, today: string, timeZone: string): Promise<AppState> {
   // O XP total é a soma dos registros, inclusive do que já foi excluído.
   const xp = await db
     .prepare(
@@ -17,12 +17,47 @@ export async function getState(db: D1Database, user: SessionUser, today: string)
     .bind(user.id)
     .first<{ total: number }>();
 
+  const profile = await db
+    .prepare(
+      `SELECT u.name, u.email, COALESCE(u.username, '') AS username,
+              COALESCE(a.updated_at, '') AS avatarVersion, u.created_at AS createdAt
+         FROM users u LEFT JOIN avatars a ON a.user_id = u.id
+        WHERE u.id = ?`,
+    )
+    .bind(user.id)
+    .first<{ name: string; email: string; username: string; avatarVersion: string; createdAt: string }>();
+  if (!profile) throw new Error('Usuário da sessão não existe');
+  const { createdAt, ...account } = profile;
+
+  // O histórico conta mesmo o que já foi excluído.
+  const habitDays = await db
+    .prepare(
+      `SELECT l.date FROM habit_logs l JOIN habits h ON h.id = l.habit_id
+        WHERE h.user_id = ? AND l.done = 1`,
+    )
+    .bind(user.id)
+    .all<{ date: string }>();
+  const tasks = await db
+    .prepare(
+      `SELECT COUNT(*) AS total FROM tasks t JOIN task_lists tl ON tl.id = t.list_id
+        WHERE tl.user_id = ? AND t.done = 1`,
+    )
+    .bind(user.id)
+    .first<{ total: number }>();
+  const habits = await getHabits(db, user.id, today);
+
   return {
-    user: { name: user.name, email: user.email },
+    user: { ...account, memberSince: todayIn(timeZone, new Date(createdAt)) },
+    stats: {
+      activeHabits: habits.length,
+      habitsDone: habitDays.results.length,
+      tasksDone: tasks?.total ?? 0,
+      streak: streak(habitDays.results.map((r) => r.date), today),
+    },
     today,
     weekday: weekdayOf(today),
     totalXp: xp?.total ?? 0,
-    habits: await getHabits(db, user.id, today),
+    habits,
     lists: await getLists(db, user.id),
   };
 }
