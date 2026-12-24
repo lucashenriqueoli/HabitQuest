@@ -14,9 +14,77 @@ export function Settings({ app, state }: { app: App; state: AppState }) {
   const [savedCodes, setSavedCodes] = useState(false);
   const [recoveryError, setRecoveryError] = useState('');
   const [rotatingCodes, setRotatingCodes] = useState(false);
+  const [revokingSessions, setRevokingSessions] = useState(false);
+  const [sessionMessage, setSessionMessage] = useState('');
+  const [sessionError, setSessionError] = useState('');
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState(() => {
+    const code = new URLSearchParams(location.search).get('erro');
+    if (code === 'delete-google-reauth') return 'O Google não confirmou uma autenticação recente. Saia da conta Google neste navegador e tente de novo.';
+    if (code === 'delete-cancelled') return 'A exclusão foi cancelada; seus dados continuam salvos.';
+    return '';
+  });
   const { user } = state;
 
   useEffect(() => setUsername(user.username), [user.username]);
+
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (url.searchParams.has('erro') || url.searchParams.has('tab')) {
+      url.searchParams.delete('erro');
+      url.searchParams.delete('tab');
+      history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, []);
+
+  const revokeOtherSessions = async () => {
+    setRevokingSessions(true);
+    setSessionError('');
+    setSessionMessage('');
+    try {
+      const response = await fetch('/api/account/sessions/revoke', { method: 'POST' });
+      const result = await response.json().catch(() => null) as { error?: string; endedSessions?: number } | null;
+      if (!response.ok) {
+        setSessionError(result?.error ?? 'Não foi possível encerrar as outras sessões.');
+        return;
+      }
+      setSessionMessage(result?.endedSessions ? 'As outras sessões foram encerradas.' : 'Não havia outras sessões ativas.');
+    } catch {
+      setSessionError('Sem conexão. Tente novamente.');
+    } finally {
+      setRevokingSessions(false);
+    }
+  };
+
+  const deleteAccount = async (event: FormEvent) => {
+    event.preventDefault();
+    setDeletingAccount(true);
+    setDeleteError('');
+    try {
+      const response = await fetch(user.authKind === 'google' ? '/api/account/delete/google' : '/api/account/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmation: deleteConfirmation, ...(user.authKind === 'password' ? { password: deletePassword } : {}) }),
+      });
+      if (user.authKind === 'google' && response.ok) {
+        const result = await response.json() as { authorizationUrl: string };
+        location.assign(result.authorizationUrl);
+        return;
+      }
+      if (response.status === 204) {
+        location.assign('/?conta=excluida');
+        return;
+      }
+      const result = await response.json().catch(() => null) as { error?: string } | null;
+      setDeleteError(result?.error ?? 'Não foi possível excluir a conta.');
+    } catch {
+      setDeleteError('Sem conexão. Tente novamente.');
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
 
   const rotateCodes = async (event: FormEvent) => {
     event.preventDefault();
@@ -124,9 +192,69 @@ export function Settings({ app, state }: { app: App; state: AppState }) {
         )}
       </section>
 
-      <section className="settings-card" aria-labelledby="account-title">
-        <div className="settings-card-copy"><span className="settings-icon" aria-hidden="true">⌑</span><div><h2 id="account-title">Sessão</h2><p>Encerre o acesso neste navegador.</p></div></div>
-        <button className="btn btn-secondary" type="button" onClick={app.logout}>Sair da conta</button>
+      <section className="settings-card settings-card-column" aria-labelledby="session-title">
+        <div className="settings-card-copy"><span className="settings-icon" aria-hidden="true">⌑</span><div><h2 id="session-title">Sessões</h2><p>Encerre o acesso em outros aparelhos ou saia deste navegador.</p></div></div>
+        <div className="account-actions">
+          <button className="btn btn-secondary" type="button" onClick={revokeOtherSessions} disabled={revokingSessions}>
+            {revokingSessions ? 'Encerrando…' : 'Encerrar outras sessões'}
+          </button>
+          <button className="btn btn-secondary" type="button" onClick={app.logout}>Sair da conta</button>
+        </div>
+        {sessionMessage && <p className="success-message" role="status">{sessionMessage}</p>}
+        {sessionError && <p className="app-error" role="alert">{sessionError}</p>}
+      </section>
+
+      <section className="settings-card settings-card-column danger-settings" aria-labelledby="delete-title">
+        <div className="settings-card-copy">
+          <span className="settings-icon" aria-hidden="true">⚠</span>
+          <div>
+            <h2 id="delete-title">Excluir conta</h2>
+            <p>Apaga permanentemente sua conta, hábitos, tarefas e todas as sessões. Não é possível desfazer.</p>
+          </div>
+        </div>
+        <form className="delete-account-form" onSubmit={deleteAccount}>
+          <div className="field-group">
+            <label htmlFor="delete-confirmation">Digite APAGAR para confirmar</label>
+            <input
+              id="delete-confirmation"
+              type="text"
+              required
+              autoComplete="off"
+              value={deleteConfirmation}
+              onChange={(event) => setDeleteConfirmation(event.target.value)}
+              placeholder="APAGAR"
+            />
+          </div>
+          {user.authKind === 'password' && (
+            <div className="field-group">
+              <label htmlFor="delete-password">Senha atual</label>
+              <input
+                id="delete-password"
+                type="password"
+                required
+                maxLength={128}
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(event) => setDeletePassword(event.target.value)}
+              />
+            </div>
+          )}
+          <p className="field-hint">
+            {user.authKind === 'google'
+              ? 'Você será levado ao Google para confirmar sua identidade e voltará para concluir a exclusão.'
+              : user.authKind === 'password'
+                ? 'Sua senha atual confirma que é você. Todos os dados serão apagados imediatamente.'
+                : 'A conta convidada e seus dados serão apagados deste navegador; não será possível recuperá-la.'}
+          </p>
+          {deleteError && <p className="app-error" role="alert">{deleteError}</p>}
+          <button
+            className="btn btn-danger"
+            type="submit"
+            disabled={deletingAccount || deleteConfirmation !== 'APAGAR' || (user.authKind === 'password' && !deletePassword)}
+          >
+            {deletingAccount ? 'Excluindo…' : user.authKind === 'google' ? 'Confirmar no Google e excluir' : 'Excluir minha conta permanentemente'}
+          </button>
+        </form>
       </section>
     </div>
   );

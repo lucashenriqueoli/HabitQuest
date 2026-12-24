@@ -31,6 +31,10 @@ exercício, água, alimentação e leitura.
 - `apps/api/wrangler.jsonc`: contém o `database_id` real e o bloco `ratelimits`.
 - `apps/api/.dev.vars`: segredos. Nunca commitar, exibir ou pedir no chat.
 - Se o usuário pode ter alterado um arquivo, pedir o conteúdo atual antes de editar.
+- Antes de implementar ou publicar, verificar o que a plataforma real exige (limites e APIs do runtime,
+  schema remoto, documentação oficial). Teste local em SQLite não reproduz limites do Workers, e uma
+  migration registrada pode divergir do schema real. Não presumir: conferir e, quando depender de
+  produção, validar com consulta remota antes do deploy.
 
 ## 3. Stack
 
@@ -84,27 +88,41 @@ No `.dev.vars`, além deles, `APP_URL=http://localhost:5173`.
   `/api/*` por service binding. A API continua acessível através do site.
 - Publicar nesta ordem: migrations remotas → API (`pnpm exec wrangler deploy` em `apps/api`) →
   commit e push (a Cloudflare publica o site).
+- Antes de publicar, conferir novamente os limites reais do runtime e, se houver migration,
+  inspecionar o schema remoto em vez de assumir que ele bate com o arquivo local.
 - O projeto é uma subpasta do repositório. Build na Cloudflare: raiz `/pedraverde`; build
   `pnpm install && pnpm --filter @pedraverde/web build`; deploy
   `pnpm --filter @pedraverde/web exec wrangler deploy` (conferir no painel).
 - O app do Google está em modo de teste: só os usuários de teste cadastrados devem entrar.
+- Excluir conta Google exige `auth_time` recente (até 5 minutos) no ID token e falha fechado se
+  ausente ou antigo. Isso depende do recurso de Session age claims / `auth_time` no Google Auth
+  Platform; em modo de teste o campo pode não vir, e nesse caso a exclusão Google é recusada com
+  segurança. O retorno usa o mesmo `/api/auth/callback`, diferenciado pelo cookie
+  `account_delete_state`.
 
 ### API
 | Rota | Função |
 |---|---|
 | `GET /api/health` | verificação |
-| `GET /api/auth/login`, `GET /api/auth/callback`, `POST /api/auth/logout` | sessão |
+| `GET /api/auth/login`, `GET /api/auth/callback`, `POST /api/auth/logout` | sessão Google e saída |
+| `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/recover`, `POST /api/auth/guest` | conta local, recuperação e convidado |
+| `POST /api/security/recovery-codes` | gerar novos códigos de recuperação (senha atual) |
+| `POST /api/account/sessions/revoke` | encerrar outras sessões, mantendo a atual |
+| `POST /api/account/delete`, `POST /api/account/delete/google` | excluir conta com reautenticação |
 | `GET /api/state` | retrato completo do app |
 | `POST /api/habits`, `DELETE /api/habits/:id`, `PUT /api/habits/:id/today` | hábitos |
 | `POST /api/lists`, `DELETE /api/lists/:id`, `POST /api/lists/:id/tasks` | listas |
 | `DELETE /api/tasks/:id`, `PUT /api/tasks/:id/done` | tarefas |
 | `PUT /api/profile/username`, `GET`/`PUT`/`DELETE /api/profile/avatar` | perfil |
 
-As alterações devolvem o `AppState` completo (exceto logout).
+As alterações devolvem o `AppState` completo (exceto logout, sessões e exclusão).
 
 ### Banco
-`users`, `avatars`, `sessions`, `habits`, `habit_schedules`, `habit_logs`, `task_lists`, `tasks`.
+`users`, `avatars`, `sessions`, `local_credentials`, `guest_devices`, `recovery_code_entries`,
+`habits`, `habit_schedules`, `habit_logs`, `task_lists`, `tasks`.
 Mudanças de estrutura sempre em **nova migration** (`0004_...`); não editar as antigas.
+A tabela `recovery_codes` da migration `0006` pode existir em produção com schema divergente e
+não é usada pelo Worker; os códigos ficam em `recovery_code_entries` (`0007`).
 
 ## 7. Regras de negócio
 
@@ -118,6 +136,13 @@ Mudanças de estrutura sempre em **nova migration** (`0004_...`); não editar as
   semanal. Mudar os dias cria nova linha em `habit_schedules` (ainda não há tela de edição).
 - Tarefa: fica em uma lista nomeada; nome, descrição, dificuldade e dia limite opcional. Atrasada só avisa.
 - Username único (sem diferenciar maiúsculas), 3 a 20 letras sem acento, números ou `_`.
+- Contas locais: 10 códigos de recuperação de uso único (guardar só hash), rotação em Ajustes com
+  senha atual, recuperação redefine a senha e revoga todas as sessões antigas. Contas Google/convidadas
+  usam OAuth/Google ou o cookie do aparelho, respectivamente.
+- Encerrar outras sessões mantém a sessão atual e só apaga sessões da própria conta.
+- Excluir conta exige confirmação `APAGAR` + reautenticação (senha local, Google com `auth_time`
+  recente, ou confirmação do convidado), apaga todos os dados da conta em uma transação e revoga todas
+  as sessões. Exportação de dados está fora do escopo.
 - Foto: recortada e reduzida a 256 px no navegador, JPEG guardado no D1.
 - Tema claro/escuro: por aparelho (`localStorage`); sem escolha, segue o sistema.
 - Exclusão em dois toques, sem diálogos do navegador.
@@ -128,6 +153,8 @@ Mudanças de estrutura sempre em **nova migration** (`0004_...`); não editar as
 - Validar toda entrada no servidor, mesmo que o formulário já valide.
 - SQL sempre com parâmetros (`bind`), nunca concatenando dados.
 - Sessão: cookie HttpOnly, SameSite=Lax, 30 dias; no banco só o hash do token.
+- Senhas: PBKDF2-SHA-256 com salt; Cloudflare Workers rejeita acima de 100.000 iterações (não subir
+  esse valor sem confirmar o limite real do runtime).
 - Alterações exigem `Origin` igual ao do app (CSRF).
 - Tetos por conta em `limits.ts` (200 hábitos, 100 listas, 2000 tarefas, contando excluídos).
 - Limite por IP: `LOGIN_LIMIT` (10/min, namespace 1001) e `API_LIMIT` (120/min, namespace 1002).
@@ -156,22 +183,26 @@ Mudanças de estrutura sempre em **nova migration** (`0004_...`); não editar as
 
 ## 11. Estado atual (atualizar a cada entrega)
 
-**Publicado e confirmado pelo usuário:** hábitos salvos no D1, criar, marcar, excluir e XP.
+**Publicado e confirmado pelo usuário:** base de hábitos no D1; Módulo 1 (username) publicado no
+commit `83357e4`; Módulo 2 (códigos de recuperação e limite por username) corrigido com a migration
+`0007` e PBKDF2 em 100.000, confirmado em produção no commit `a3c6928`.
 
-**Entregue, sem confirmação de teste:** login com Google, dados por usuário, listas e tarefas, Perfil,
-Ajustes, testes da API, limites e cabeçalhos de segurança. **Confirmar com o usuário antes de avançar.**
-O usuário confirmou ter instalado o Vitest em `packages/shared` e commitado `xp.test.ts`.
+**Implementado localmente, sem confirmação de publicação:** Módulo 3 — encerrar outras sessões e
+excluir conta com reautenticação (senha local, Google com `auth_time` recente ou confirmação de
+convidado). Exportação de dados ficou fora do escopo. Testes: 55 da API e 3 compartilhados passando;
+sem migration nova. Falta testar o fluxo Google em produção e confirmar o requisito externo de
+`auth_time`/Session age claims no Google Auth Platform.
 
 Se a API responder 500 em tudo, conferir se o bloco `ratelimits` foi colado no `wrangler.jsonc` dela.
 
 ## 12. Próximos passos sugeridos
 
-1. Confirmar as entregas pendentes (`pnpm test`, `typecheck`, site publicado, console sem erro de CSP).
+1. Publicar e confirmar o Módulo 3 (API primeiro; sem migration nova) e testar exclusão/sessões em
+   produção, inclusive o retorno do Google.
 2. CI (GitHub Actions) com `typecheck` e testes.
 3. Editar hábitos, tarefas e listas.
 4. Caminho e gráfico de progresso (7 dias).
-5. Antes de abrir ao público: excluir conta e dados, política de privacidade, sair de todos os
-   aparelhos, treinar a recuperação do banco.
+5. Antes de abrir ao público: política de privacidade e treinar a recuperação do banco.
 6. Depois: fuso por usuário, conquistas, sons (não decidido), PWA, ferramentas de qualidade.
 
 ### Caminho (ainda não feito)

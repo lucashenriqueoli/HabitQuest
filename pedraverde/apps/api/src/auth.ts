@@ -1,3 +1,4 @@
+import { deleteUserData } from './account';
 import { fail, type Env } from './env';
 
 // Login com Google (OAuth 2.0 / OpenID Connect, fluxo "authorization code"), sem bibliotecas.
@@ -55,6 +56,7 @@ interface Claims {
   sub: string;
   email: string;
   name?: string;
+  auth_time?: number;
 }
 
 /** Lê o conteúdo (base64url) do ID token. */
@@ -64,9 +66,95 @@ function decodeClaims(token: string): Claims {
   return JSON.parse(new TextDecoder().decode(bytes)) as Claims;
 }
 
+/** Inicia a etapa externa exigida antes de remover uma conta Google. */
+export async function beginGoogleAccountDeletion(
+  request: Request,
+  env: Env,
+  userId: string,
+  body: unknown,
+): Promise<Response> {
+  if ((body as { confirmation?: unknown } | null)?.confirmation !== 'APAGAR') {
+    return fail(400, 'Digite APAGAR para continuar');
+  }
+  const account = await env.DB.prepare(
+    `SELECT google_sub AS googleSub FROM users WHERE id = ? AND auth_kind = 'google'`,
+  ).bind(userId).first<{ googleSub: string }>();
+  if (!account) return fail(403, 'Esta confirmação é apenas para contas Google');
+
+  // O state carrega o dono da sessão: um fluxo iniciado por outra conta não pode concluir aqui.
+  const state = `${userId}.${crypto.randomUUID()}`;
+  const base = appUrl(request, env);
+  const params = new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID,
+    redirect_uri: `${base}/api/auth/callback`,
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    prompt: 'select_account',
+    claims: JSON.stringify({ id_token: { auth_time: { essential: true } } }),
+  });
+  const response = Response.json({ authorizationUrl: `https://accounts.google.com/o/oauth2/v2/auth?${params}` });
+  response.headers.append('Set-Cookie', cookie(request, env, 'account_delete_state', state, 600));
+  response.headers.set('Cache-Control', 'private, no-store');
+  return response;
+}
+
+async function completeGoogleAccountDeletion(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const base = appUrl(request, env);
+  const clearState = cookie(request, env, 'account_delete_state', '', 0);
+  const failed = (reason: string) => redirect(`${base}/?tab=settings&erro=${reason}`, [clearState]);
+  if (url.searchParams.has('error')) return failed('delete-cancelled');
+
+  const code = url.searchParams.get('code');
+  const state = url.searchParams.get('state');
+  if (!code || !state || state !== readCookie(request, 'account_delete_state')) return failed('delete-google-reauth');
+
+  const session = await currentUser(request, env);
+  if (!session) return redirect(`${base}/?erro=login`, [clearState]);
+  if (!state.startsWith(`${session.id}.`)) return failed('delete-google-reauth');
+  const account = await env.DB.prepare(
+    `SELECT google_sub AS googleSub FROM users WHERE id = ? AND auth_kind = 'google'`,
+  ).bind(session.id).first<{ googleSub: string }>();
+  if (!account) return failed('delete-google-reauth');
+
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      code,
+      client_id: env.GOOGLE_CLIENT_ID,
+      client_secret: env.GOOGLE_CLIENT_SECRET,
+      redirect_uri: `${base}/api/auth/callback`,
+      grant_type: 'authorization_code',
+    }),
+  });
+  if (!response.ok) {
+    console.error('Google recusou a confirmação de exclusão:', response.status);
+    return failed('delete-google-reauth');
+  }
+  const { id_token } = (await response.json()) as { id_token?: string };
+  if (typeof id_token !== 'string') return failed('delete-google-reauth');
+  const claims = decodeClaims(id_token);
+  const issuerOk = claims.iss === 'https://accounts.google.com' || claims.iss === 'accounts.google.com';
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const authTimeIsFresh = typeof claims.auth_time === 'number' &&
+    claims.auth_time <= nowSeconds + 60 && nowSeconds - claims.auth_time <= 300;
+  if (!issuerOk || claims.aud !== env.GOOGLE_CLIENT_ID || claims.exp * 1000 < Date.now() ||
+      claims.sub !== account.googleSub || !authTimeIsFresh) {
+    return failed('delete-google-reauth');
+  }
+
+  if (!(await deleteUserData(env.DB, session.id))) return failed('delete-google-reauth');
+  return redirect(`${base}/?conta=excluida`, [clearState, cookie(request, env, 'session', '', 0)]);
+}
+
 /** Passo 2: o Google volta com um código, que o servidor troca pela identidade da pessoa. */
 export async function callback(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  const deletionState = readCookie(request, 'account_delete_state');
+  if (deletionState && url.searchParams.get('state') === deletionState) {
+    return completeGoogleAccountDeletion(request, env);
+  }
   const base = appUrl(request, env);
   const clearState = cookie(request, env, 'oauth_state', '', 0);
   const failed = () => redirect(`${base}/?erro=login`, [clearState]);
@@ -137,4 +225,13 @@ export async function logout(request: Request, env: Env): Promise<Response> {
     return fail(401, 'Sem sessão');
   }
   return new Response(null, { status: 204, headers: { 'Set-Cookie': cookie(request, env, 'session', '', 0) } });
+}
+
+/** Mantém a sessão atual e revoga todas as outras sessões desta conta. */
+export async function logoutOtherSessions(request: Request, env: Env, userId: string): Promise<Response> {
+  const token = readCookie(request, 'session');
+  if (!token) return fail(401, 'Sem sessão');
+  const result = await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?')
+    .bind(userId, await sha256(token)).run();
+  return Response.json({ ok: true, endedSessions: result.meta.changes });
 }

@@ -190,6 +190,8 @@ h3 { margin-bottom: 7px; font-size: 20px; line-height: 1.25; }
 .btn-primary { background: var(--moss); color: #fffdf7; }
 .btn-secondary { border-color: var(--line); background: var(--panel-raised); color: var(--ink); }
 .btn-secondary:hover { background: var(--panel-soft); }
+.btn-danger { border-color: #a83a22; background: #a83a22; color: #fffdf7; }
+.btn-danger:hover { background: #8f2f1a; }
 .btn-tertiary { border-color: transparent; background: transparent; color: var(--mute); }
 .btn-tertiary:hover { background: var(--panel-soft); color: var(--ink); }
 .icon-button {
@@ -431,7 +433,13 @@ input:focus, textarea:focus, select:focus { border-color: color-mix(in srgb, var
 .locked-username strong { font-size: 14px; }
 .locked-username small { color: var(--mute); font-size: 12px; }
 .username-warning { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--gold) 26%, var(--line)); border-radius: 10px; background: var(--gold-soft); color: var(--ink); font-size: 12px; }
-.recovery-settings { align-items: stretch; flex-direction: column; }
+.recovery-settings, .settings-card-column { align-items: stretch; flex-direction: column; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.delete-account-form { max-width: 560px; display: grid; gap: 12px; }
+.delete-account-form > .field-group { max-width: 460px; }
+.delete-account-form > .field-hint { margin: 0; }
+.danger-settings { border-color: color-mix(in srgb, var(--ember) 24%, var(--line)); }
+.settings-card .success-message, .settings-card .app-error { margin: 0; }
 .recovery-code-form, .recovery-code-panel { max-width: 560px; display: grid; gap: 12px; }
 .recovery-code-form > .field-hint { margin: 0; }
 .recovery-codes-label { color: var(--ink); font-size: 12px; font-weight: 600; }

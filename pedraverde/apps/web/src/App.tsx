@@ -34,7 +34,9 @@ function NavIcon({ name }: { name: Tab }) {
 
 export default function App() {
   const app = useApp();
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTab] = useState<Tab>(() => (
+    new URLSearchParams(location.search).get('tab') === 'settings' ? 'settings' : 'today'
+  ));
   const { state, error, level } = app;
 
   if (app.anonymous) return <Login />;

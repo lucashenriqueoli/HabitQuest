@@ -1,5 +1,6 @@
 import { USERNAME_PATTERN } from '@pedraverde/shared';
 import { appUrl } from './auth';
+import { deleteUserData } from './account';
 import { guestUsername } from './identity';
 import { fail, type Env } from './env';
 
@@ -215,6 +216,41 @@ export async function recoverWithCode(env: Env, body: unknown): Promise<Response
   ]);
   if ((results[0]?.meta.changes ?? 0) === 0) return fail(401, 'Código inválido ou já utilizado');
   return Response.json({ ok: true, username: code.username });
+}
+
+export async function deleteLocalOrGuestAccount(
+  request: Request,
+  env: Env,
+  userId: string,
+  body: unknown,
+): Promise<Response> {
+  const value = body as { confirmation?: unknown; password?: unknown } | null;
+  if (value?.confirmation !== 'APAGAR') return fail(400, 'Digite APAGAR para confirmar a exclusão permanente');
+  const account = await env.DB.prepare(
+    `SELECT auth_kind AS authKind, COALESCE(username, '') AS username FROM users WHERE id = ?`,
+  ).bind(userId).first<{ authKind: string; username: string }>();
+  if (!account) return fail(404, 'Conta não encontrada');
+
+  if (account.authKind === 'google') return fail(409, 'Use a confirmação do Google para excluir esta conta');
+  if (account.authKind === 'password') {
+    if (typeof value.password !== 'string' || value.password.length > PASSWORD_MAX || encoder.encode(value.password).length > 256) {
+      return fail(400, 'Informe sua senha atual para confirmar a exclusão');
+    }
+    if (!(await usernameRateLimit(env, account.username))) return fail(429, 'Muitas tentativas para essa conta. Aguarde e tente novamente.');
+    const credential = await env.DB.prepare(
+      'SELECT password_hash AS passwordHash, password_salt AS passwordSalt, iterations FROM local_credentials WHERE user_id = ?',
+    ).bind(userId).first<{ passwordHash: string; passwordSalt: string; iterations: number }>();
+    if (!credential) return fail(403, 'Não foi possível confirmar a identidade desta conta');
+    const actual = await passwordHash(value.password, credential.passwordSalt, credential.iterations);
+    if (!sameHash(actual, credential.passwordHash)) return fail(401, 'Senha atual incorreta');
+  } else if (account.authKind !== 'guest') {
+    return fail(403, 'Tipo de conta não reconhecido');
+  }
+
+  if (!(await deleteUserData(env.DB, userId))) return fail(404, 'Conta não encontrada');
+  const cleared = [cookie(request, env, 'session', '', 0)];
+  if (account.authKind === 'guest') cleared.push(cookie(request, env, 'guest_device', '', 0));
+  return setCookies(new Response(null, { status: 204 }), cleared);
 }
 
 export async function loginAsGuest(request: Request, env: Env): Promise<Response> {

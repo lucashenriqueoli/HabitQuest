@@ -1,5 +1,5 @@
-import { appUrl, callback, currentUser, login, logout } from './auth';
-import { loginAsGuest, loginWithPassword, recoverWithCode, registerWithPassword, rotateRecoveryCodes } from './local-auth';
+import { appUrl, beginGoogleAccountDeletion, callback, currentUser, login, logout, logoutOtherSessions } from './auth';
+import { deleteLocalOrGuestAccount, loginAsGuest, loginWithPassword, recoverWithCode, registerWithPassword, rotateRecoveryCodes } from './local-auth';
 import { getProgress } from './progress';
 import { todayIn } from './date';
 import { fail, type Env } from './env';
@@ -17,9 +17,12 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const route = `${method} ${pathname}`;
 
   // Limite por endereço IP, antes de qualquer acesso ao banco.
-  const limiter = pathname.startsWith('/api/auth/') || pathname === '/api/security/recovery-codes'
-    ? env.LOGIN_LIMIT
-    : env.API_LIMIT;
+  const securitySensitive = pathname.startsWith('/api/auth/') ||
+    pathname === '/api/security/recovery-codes' ||
+    pathname === '/api/account/sessions/revoke' ||
+    pathname === '/api/account/delete' ||
+    pathname === '/api/account/delete/google';
+  const limiter = securitySensitive ? env.LOGIN_LIMIT : env.API_LIMIT;
   const { success } = await limiter.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' });
   if (!success) return fail(429, 'Muitos pedidos. Espere um minuto e tente de novo.');
 
@@ -49,6 +52,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const stateIf = async (ok: boolean) => (ok ? state() : fail(404, 'Não encontrado'));
 
   if (route === 'GET /api/state') return state();
+  if (route === 'POST /api/account/sessions/revoke') return logoutOtherSessions(request, env, user.id);
+  if (route === 'POST /api/account/delete') {
+    return deleteLocalOrGuestAccount(request, env, user.id, await readJson(request));
+  }
+  if (route === 'POST /api/account/delete/google') {
+    return beginGoogleAccountDeletion(request, env, user.id, await readJson(request));
+  }
   if (route === 'POST /api/security/recovery-codes') {
     return rotateRecoveryCodes(env, user.id, await readJson(request));
   }

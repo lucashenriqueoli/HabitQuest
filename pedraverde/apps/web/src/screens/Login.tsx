@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 function LoginBrand() {
   return (
@@ -11,6 +11,7 @@ function LoginBrand() {
 
 export function Login() {
   const failed = new URLSearchParams(location.search).get('erro') === 'login';
+  const deletedAccount = new URLSearchParams(location.search).get('conta') === 'excluida';
   const [mode, setMode] = useState<'login' | 'register' | 'recover'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -18,8 +19,16 @@ export function Login() {
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [savedCodes, setSavedCodes] = useState(false);
   const [error, setError] = useState(failed ? 'Não foi possível entrar com Google. Tente de novo.' : '');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(deletedAccount ? 'Conta excluída permanentemente. Todos os dados foram apagados.' : '');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (url.searchParams.has('conta')) {
+      url.searchParams.delete('conta');
+      history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
