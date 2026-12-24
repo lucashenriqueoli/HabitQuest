@@ -3,6 +3,8 @@ import type { TaskList } from './task';
 
 export interface HabitToday extends Habit {
   done: boolean;
+  /** XP já recebido por este hábito hoje; pode continuar positivo se foi desmarcado. */
+  xp: number;
 }
 
 /** Regra do nome de usuário, usada pelo formulário e conferida de novo pela API. */

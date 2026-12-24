@@ -8,9 +8,11 @@ export interface Task {
   /** AAAA-MM-DD; vazio = sem dia limite. */
   dueDate: string;
   done: boolean;
+  /** XP já ganho; não volta a zero ao desmarcar ou editar a tarefa. */
+  xp: number;
 }
 
-export type NewTask = Omit<Task, 'id' | 'done'>;
+export type NewTask = Omit<Task, 'id' | 'done' | 'xp'>;
 
 export interface TaskList {
   id: string;

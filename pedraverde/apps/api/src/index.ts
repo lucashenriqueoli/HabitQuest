@@ -3,10 +3,10 @@ import { loginAsGuest, loginWithPassword, registerWithPassword } from './local-a
 import { getProgress } from './progress';
 import { todayIn } from './date';
 import { fail, type Env } from './env';
-import { archiveHabit, createHabit, setDone } from './habits';
+import { archiveHabit, createHabit, setDone, updateHabit } from './habits';
 import { getAvatar, removeAvatar, setAvatar, setUsername } from './profile';
 import { getState } from './state';
-import { archiveList, archiveTask, createList, createTask, setTaskDone } from './tasks';
+import { archiveList, archiveTask, createList, createTask, setTaskDone, updateTask } from './tasks';
 import { parseListName, parseNewHabit, parseNewTask } from './validate';
 
 const readJson = (request: Request): Promise<unknown> => request.json().catch(() => null);
@@ -64,7 +64,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (route === 'POST /api/habits') {
     const habit = parseNewHabit(await readJson(request));
     if (!habit) return fail(400, 'Dados do hábito inválidos');
-    if (!(await createHabit(db, user.id, habit, today))) return fail(409, 'Você atingiu o limite de hábitos');
+    const result = await createHabit(db, user.id, habit, today);
+    if (result === 'duplicate') return fail(409, 'Você já tem um hábito ativo com esse nome');
+    if (result === 'full') return fail(409, 'Você atingiu o limite de hábitos');
     return state(201);
   }
 
@@ -83,6 +85,20 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (target === 'DELETE habits/') return stateIf(await archiveHabit(db, user.id, id));
   if (target === 'DELETE lists/') return stateIf(await archiveList(db, user.id, id));
   if (target === 'DELETE tasks/') return stateIf(await archiveTask(db, user.id, id));
+
+  if (target === 'PUT habits/') {
+    const habit = parseNewHabit(await readJson(request));
+    if (!habit) return fail(400, 'Dados do hábito inválidos');
+    const result = await updateHabit(db, user.id, id, habit, today);
+    if (result === 'duplicate') return fail(409, 'Você já tem um hábito ativo com esse nome');
+    return stateIf(result === 'updated');
+  }
+
+  if (target === 'PUT tasks/') {
+    const task = parseNewTask(await readJson(request));
+    if (!task) return fail(400, 'Dados da tarefa inválidos');
+    return stateIf(await updateTask(db, user.id, id, task));
+  }
 
   if (target === 'POST lists/tasks') {
     const task = parseNewTask(await readJson(request));

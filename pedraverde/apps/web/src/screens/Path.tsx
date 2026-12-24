@@ -34,8 +34,11 @@ export function Path({ level }: Props) {
 
   return (
     <div className="path-screen">
-      <h2>O Caminho</h2>
-      <p className="note">A trilha se revela conforme você avança de nível. Cada parada guarda um trecho da história.</p>
+      <header className="screen-heading path-heading">
+        <div><p className="eyebrow">Terras de Pedraverde</p><h1>O Caminho</h1><p className="screen-subtitle">A trilha se revela conforme você avança de nível.</p></div>
+        <span className="path-level-badge">Nível {level}</span>
+      </header>
+      <p className="path-intro-note">Cada parada guarda um trecho da história. Toque nos pontos já alcançados para reler a cena.</p>
       <section className="path-map-card" aria-label="Mapa da jornada">
         <svg className="path-map" viewBox="0 0 700 940" role="group" aria-labelledby="map-title map-description">
           <title id="map-title">Mapa da jornada de Pedraverde</title>

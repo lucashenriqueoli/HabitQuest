@@ -12,6 +12,7 @@ interface TaskRecord {
   difficulty: Difficulty;
   due_date: string;
   done: number;
+  xp: number;
 }
 
 export async function getLists(db: D1Database, userId: string): Promise<TaskList[]> {
@@ -35,6 +36,7 @@ export async function getLists(db: D1Database, userId: string): Promise<TaskList
         difficulty: t.difficulty,
         dueDate: t.due_date,
         done: t.done === 1,
+        xp: t.xp,
       })),
   }));
 }
@@ -87,6 +89,15 @@ export async function createTask(
   if (result.meta.changes > 0) return 'ok';
   const list = await db.prepare(`${OWN_LISTS} AND id = ?`).bind(userId, listId).first();
   return list ? 'full' : 'not-found';
+}
+
+/** Atualiza apenas os campos editáveis: done e xp ficam intocados. */
+export async function updateTask(db: D1Database, userId: string, id: string, task: NewTask): Promise<boolean> {
+  const result = await db.prepare(
+    `UPDATE tasks SET name = ?, description = ?, difficulty = ?, due_date = ?
+      WHERE id = ? AND archived_at IS NULL AND list_id IN (${OWN_LISTS})`,
+  ).bind(task.name, task.description, task.difficulty, task.dueDate, id, userId).run();
+  return result.meta.changes > 0;
 }
 
 export async function archiveTask(db: D1Database, userId: string, id: string): Promise<boolean> {

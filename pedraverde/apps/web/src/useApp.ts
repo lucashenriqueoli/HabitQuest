@@ -83,11 +83,13 @@ export function useApp() {
     removeAvatar: () => void run('/profile/avatar', 'DELETE'),
     showError: setError,
     addHabit: (habit: Omit<Habit, 'id'>) => create('/habits', habit),
+    updateHabit: (id: string, habit: Omit<Habit, 'id'>) => run(`/habits/${id}`, 'PUT', habit),
     toggleHabit: (id: string, done: boolean) => void run(`/habits/${id}/today`, 'PUT', { done }),
     removeHabit: (id: string) => void run(`/habits/${id}`, 'DELETE'),
     addList: (name: string) => create('/lists', { name }),
     removeList: (id: string) => void run(`/lists/${id}`, 'DELETE'),
     addTask: (listId: string, task: NewTask) => create(`/lists/${listId}/tasks`, task),
+    updateTask: (id: string, task: NewTask) => run(`/tasks/${id}`, 'PUT', task),
     toggleTask: (id: string, done: boolean) => void run(`/tasks/${id}/done`, 'PUT', { done }),
     removeTask: (id: string) => void run(`/tasks/${id}`, 'DELETE'),
   };
