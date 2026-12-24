@@ -14,8 +14,10 @@ export interface User {
   /** Nome vindo do Google; aparece enquanto não houver username. */
   name: string;
   email: string;
-  /** Vazio = ainda não escolhido. */
+  /** Vazio temporário apenas enquanto uma conta Google escolhe o username inicial. */
   username: string;
+  /** Indica se a única alteração pós-cadastro já foi usada. */
+  usernameChangeUsed: boolean;
   /** Método usado para entrar; guest é uma conta temporária vinculada ao aparelho/navegador. */
   authKind: 'google' | 'password' | 'guest';
   /** Muda a cada troca de foto; vazio = sem foto. */

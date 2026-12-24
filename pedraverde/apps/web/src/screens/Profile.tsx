@@ -1,5 +1,5 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { USERNAME_PATTERN, type AppState } from '@pedraverde/shared';
+import { type ChangeEvent } from 'react';
+import type { AppState } from '@pedraverde/shared';
 import type { App } from '../useApp';
 import { toAvatar } from '../lib/image';
 import { HabitCalendar, WeeklyProgress } from '../components/ProgressCalendar';
@@ -7,14 +7,7 @@ import { HabitCalendar, WeeklyProgress } from '../components/ProgressCalendar';
 export function Profile({ app, state }: { app: App; state: AppState }) {
   const { user, stats, totalXp } = state;
   const { level, xpInLevel, xpNeeded } = app.level;
-  const [username, setUsername] = useState(user.username);
-  const [saved, setSaved] = useState(false);
   const displayName = user.username || user.name;
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setSaved(await app.setUsername(username));
-  };
 
   const pick = async (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.target;
@@ -83,17 +76,6 @@ export function Profile({ app, state }: { app: App; state: AppState }) {
       <WeeklyProgress today={state.today} />
       <HabitCalendar today={state.today} memberSince={user.memberSince} />
 
-      {user.authKind !== 'guest' && (
-        <form className="editor-form username-form" onSubmit={submit}>
-          <div className="form-heading"><div><p className="eyebrow">Conta</p><h2>Nome de usuário</h2></div></div>
-          <div className="field-group">
-            <label htmlFor="username">Seu username</label>
-            <input id="username" type="text" required pattern={USERNAME_PATTERN} title="De 3 a 20 letras sem acento, números ou _" maxLength={20} autoCapitalize="none" value={username} onChange={(event) => { setUsername(event.target.value); setSaved(false); }} />
-            <small className="field-hint">De 3 a 20 letras sem acento, números ou _.</small>
-          </div>
-          <div className="form-actions"><button className="btn btn-primary" type="submit">Salvar username</button>{saved && <span className="save-confirmation" role="status">Salvo ✓</span>}</div>
-        </form>
-      )}
     </div>
   );
 }

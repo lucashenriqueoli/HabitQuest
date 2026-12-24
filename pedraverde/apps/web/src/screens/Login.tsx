@@ -68,6 +68,7 @@ export function Login() {
           <div className="field-group">
             <label htmlFor="login-username">Username</label>
             <input id="login-username" name="username" type="text" required minLength={3} maxLength={20} pattern="[A-Za-z0-9_]{3,20}" autoCapitalize="none" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Seu username" />
+            {mode === 'register' && <small className="field-hint">Escolha com cuidado: depois do cadastro, você poderá alterá-lo apenas uma vez em Ajustes.</small>}
           </div>
           <div className="field-group">
             <label htmlFor="login-password">Senha</label>

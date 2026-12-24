@@ -423,6 +423,14 @@ input:focus, textarea:focus, select:focus { border-color: color-mix(in srgb, var
 .theme-switch { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-soft); }
 .theme-switch button { min-width: 68px; min-height: 36px; padding: 5px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--mute); font-size: 12px; font-weight: 600; }
 .theme-switch button.selected { background: var(--panel-raised); color: var(--ink); box-shadow: var(--shadow-small); }
+.username-settings { align-items: stretch; flex-direction: column; }
+.username-settings .username-change-form { display: grid; gap: 12px; }
+.username-settings .field-group { max-width: 460px; }
+.username-settings .form-actions { margin-top: 0; }
+.locked-username { display: grid; gap: 4px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel-soft); }
+.locked-username strong { font-size: 14px; }
+.locked-username small { color: var(--mute); font-size: 12px; }
+.username-warning { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--gold) 26%, var(--line)); border-radius: 10px; background: var(--gold-soft); color: var(--ink); font-size: 12px; }
 
 .login-page { min-height: 100vh; display: grid; align-content: center; justify-items: center; gap: 16px; padding: 36px 18px; background: radial-gradient(ellipse at 50% 2%, color-mix(in srgb, var(--gold-soft) 80%, var(--bg)), var(--bg) 62%); }
 .login-card { width: min(100%, 480px); padding: 30px; border: 1px solid var(--line); border-radius: 24px; background: var(--panel); box-shadow: var(--shadow); }

@@ -34,6 +34,8 @@ describe('autenticação com username e convidado', () => {
     const cookie = setCookie(created, 'session');
     const renamed = await app.request('/profile/username', { method: 'PUT', cookie, body: { username: 'depois_123' } });
     expect(renamed.status).toBe(200);
+    const secondRename = await app.request('/profile/username', { method: 'PUT', cookie, body: { username: 'final_123' } });
+    expect(secondRename.status).toBe(409);
     const login = await app.request('/auth/login', { method: 'POST', body: body('depois_123', 'uma senha bem longa!') });
     expect(login.status).toBe(200);
     const oldLogin = await app.request('/auth/login', { method: 'POST', body: body('antes_123', 'uma senha bem longa!') });

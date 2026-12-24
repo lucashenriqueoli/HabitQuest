@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useApp } from './useApp';
 import { XpBar } from './components/XpBar';
 import { Login } from './screens/Login';
+import { ChooseUsername } from './screens/ChooseUsername';
 import { Today } from './screens/Today';
 import { Tasks } from './screens/Tasks';
 import { Path } from './screens/Path';
@@ -37,6 +38,10 @@ export default function App() {
   const { state, error, level } = app;
 
   if (app.anonymous) return <Login />;
+
+  if (state?.user.authKind === 'google' && !state.user.username) {
+    return <ChooseUsername app={app} />;
+  }
 
   if (!state) {
     return (
@@ -83,7 +88,7 @@ export default function App() {
             {tab === 'tasks' && <Tasks app={app} state={state} />}
             {tab === 'path' && <Path level={level.level} />}
             {tab === 'profile' && <Profile app={app} state={state} />}
-            {tab === 'settings' && <Settings app={app} />}
+            {tab === 'settings' && <Settings app={app} state={state} />}
           </main>
         </section>
       </div>

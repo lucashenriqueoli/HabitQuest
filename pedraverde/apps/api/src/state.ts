@@ -3,6 +3,7 @@ import type { SessionUser } from './auth';
 import { streak, todayIn, weekdayOf } from './date';
 import { getHabits } from './habits';
 import { getLists } from './tasks';
+import { ensureGuestUsername } from './identity';
 
 export async function getState(db: D1Database, user: SessionUser, today: string, timeZone: string): Promise<AppState> {
   // O XP total é a soma dos registros, inclusive do que já foi excluído.
@@ -20,14 +21,18 @@ export async function getState(db: D1Database, user: SessionUser, today: string,
   const profile = await db
     .prepare(
       `SELECT u.name, u.email, COALESCE(u.username, '') AS username, u.auth_kind AS authKind,
+              u.username_change_used AS usernameChangeUsed,
               COALESCE(a.updated_at, '') AS avatarVersion, u.created_at AS createdAt
          FROM users u LEFT JOIN avatars a ON a.user_id = u.id
         WHERE u.id = ?`,
     )
     .bind(user.id)
-    .first<{ name: string; email: string; username: string; authKind: 'google' | 'password' | 'guest'; avatarVersion: string; createdAt: string }>();
+    .first<{ name: string; email: string; username: string; authKind: 'google' | 'password' | 'guest'; usernameChangeUsed: number; avatarVersion: string; createdAt: string }>();
   if (!profile) throw new Error('Usuário da sessão não existe');
-  const { createdAt, ...account } = profile;
+  if (profile.authKind === 'guest' && !profile.username) {
+    profile.username = await ensureGuestUsername(db, user.id);
+  }
+  const { createdAt, usernameChangeUsed, ...account } = profile;
 
   // O histórico conta mesmo o que já foi excluído.
   const habitDays = await db
@@ -47,7 +52,7 @@ export async function getState(db: D1Database, user: SessionUser, today: string,
   const habits = await getHabits(db, user.id, today);
 
   return {
-    user: { ...account, memberSince: todayIn(timeZone, new Date(createdAt)) },
+    user: { ...account, usernameChangeUsed: usernameChangeUsed === 1, memberSince: todayIn(timeZone, new Date(createdAt)) },
     stats: {
       activeHabits: habits.length,
       habitsDone: habitDays.results.length,

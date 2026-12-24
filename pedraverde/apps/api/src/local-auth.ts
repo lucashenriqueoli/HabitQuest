@@ -1,5 +1,6 @@
 import { USERNAME_PATTERN } from '@pedraverde/shared';
 import { appUrl } from './auth';
+import { guestUsername } from './identity';
 import { fail, type Env } from './env';
 
 const PASSWORD_MIN = 12;
@@ -149,16 +150,25 @@ export async function loginAsGuest(request: Request, env: Env): Promise<Response
   const expiresAt = new Date(now.getTime() + GUEST_DEVICE_DAYS * 86_400_000).toISOString();
   const sessionToken = randomToken();
   const sessionExpires = new Date(now.getTime() + SESSION_DAYS * 86_400_000).toISOString();
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO users (id, google_sub, email, name, created_at, auth_kind)
-       VALUES (?, ?, '', 'Convidado', ?, 'guest')`,
-    ).bind(userId, `guest:${userId}`, createdAt),
-    env.DB.prepare('INSERT INTO guest_devices (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-      .bind(await sha256(deviceToken), userId, createdAt, expiresAt),
-    env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
-      .bind(await sha256(sessionToken), userId, sessionExpires),
-  ]);
+  let created = false;
+  for (let attempt = 0; attempt < 20 && !created; attempt++) {
+    try {
+      await env.DB.batch([
+        env.DB.prepare(
+          `INSERT INTO users (id, google_sub, email, name, created_at, username, auth_kind)
+           VALUES (?, ?, '', 'Convidado', ?, ?, 'guest')`,
+        ).bind(userId, `guest:${userId}`, createdAt, guestUsername()),
+        env.DB.prepare('INSERT INTO guest_devices (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+          .bind(await sha256(deviceToken), userId, createdAt, expiresAt),
+        env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
+          .bind(await sha256(sessionToken), userId, sessionExpires),
+      ]);
+      created = true;
+    } catch (error) {
+      if (!String(error).includes('UNIQUE') || attempt === 19) throw error;
+      // Uma colisão rara do sufixo guest gera outro username, sem gravar dados parciais.
+    }
+  }
 
   const response = Response.json({ ok: true, returningGuest: false }, { status: 201 });
   return setCookies(response, [
