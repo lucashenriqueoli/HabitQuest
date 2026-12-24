@@ -431,6 +431,16 @@ input:focus, textarea:focus, select:focus { border-color: color-mix(in srgb, var
 .locked-username strong { font-size: 14px; }
 .locked-username small { color: var(--mute); font-size: 12px; }
 .username-warning { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--gold) 26%, var(--line)); border-radius: 10px; background: var(--gold-soft); color: var(--ink); font-size: 12px; }
+.recovery-settings { align-items: stretch; flex-direction: column; }
+.recovery-code-form, .recovery-code-panel { max-width: 560px; display: grid; gap: 12px; }
+.recovery-code-form > .field-hint { margin: 0; }
+.recovery-codes-label { color: var(--ink); font-size: 12px; font-weight: 600; }
+.recovery-codes-list { min-height: 190px; resize: vertical; background: var(--panel-soft); font: 500 13px/1.7 ui-monospace, "Cascadia Code", monospace; letter-spacing: .04em; }
+.codes-saved-check { display: flex; align-items: center; gap: 9px; color: var(--ink); font-size: 12px; }
+.codes-saved-check input { width: 18px; height: 18px; accent-color: var(--moss); }
+.recovery-code-panel > .btn { justify-self: start; }
+.recovery-unavailable { max-width: 560px; margin: 0; }
+.success-message { margin: 0 0 12px; padding: 11px 13px; border: 1px solid color-mix(in srgb, var(--moss) 25%, var(--line)); border-radius: 11px; background: var(--moss-soft); color: var(--moss); font-size: 13px; }
 
 .login-page { min-height: 100vh; display: grid; align-content: center; justify-items: center; gap: 16px; padding: 36px 18px; background: radial-gradient(ellipse at 50% 2%, color-mix(in srgb, var(--gold-soft) 80%, var(--bg)), var(--bg) 62%); }
 .login-card { width: min(100%, 480px); padding: 30px; border: 1px solid var(--line); border-radius: 24px; background: var(--panel); box-shadow: var(--shadow); }

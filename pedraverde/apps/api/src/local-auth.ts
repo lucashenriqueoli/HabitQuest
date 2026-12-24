@@ -8,6 +8,7 @@ const PASSWORD_MAX = 128;
 const PBKDF2_ITERATIONS = 600_000;
 const SESSION_DAYS = 30;
 const GUEST_DEVICE_DAYS = 3650;
+const RECOVERY_CODE_COUNT = 10;
 const encoder = new TextEncoder();
 
 const readCookie = (request: Request, name: string): string | undefined =>
@@ -21,6 +22,22 @@ async function sha256(value: string): Promise<string> {
 
 const randomToken = (): string => `${crypto.randomUUID().replaceAll('-', '')}${crypto.randomUUID().replaceAll('-', '')}`;
 const hex = (bytes: Uint8Array): string => [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+const formatRecoveryCode = (raw: string): string => raw.match(/.{1,4}/g)!.join('-').toUpperCase();
+const normalizeRecoveryCode = (value: string): string => value.replace(/[\s-]/g, '').toLowerCase();
+const validPassword = (value: string): boolean =>
+  value.length >= PASSWORD_MIN && value.length <= PASSWORD_MAX && encoder.encode(value).length <= 256;
+
+async function usernameRateLimit(env: Env, username: string): Promise<boolean> {
+  const normalized = username.normalize('NFKC').trim().toLocaleLowerCase('en-US');
+  return (await env.LOGIN_LIMIT.limit({ key: `username:${await sha256(normalized)}` })).success;
+}
+
+async function makeRecoveryCodes(): Promise<Array<{ code: string; hash: string }>> {
+  return Promise.all(Array.from({ length: RECOVERY_CODE_COUNT }, async () => {
+    const raw = hex(crypto.getRandomValues(new Uint8Array(16)));
+    return { code: formatRecoveryCode(raw), hash: await sha256(raw) };
+  }));
+}
 
 async function passwordHash(password: string, saltHex: string, iterations = PBKDF2_ITERATIONS): Promise<string> {
   const salt = Uint8Array.from(saltHex.match(/.{2}/g) ?? [], (byte) => Number.parseInt(byte, 16));
@@ -78,6 +95,7 @@ export async function registerWithPassword(request: Request, env: Env, body: unk
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
   const hash = await passwordHash(data.password, salt);
   const now = new Date().toISOString();
+  const recoveryCodes = await makeRecoveryCodes();
   try {
     await env.DB.batch([
       env.DB.prepare(
@@ -87,13 +105,16 @@ export async function registerWithPassword(request: Request, env: Env, body: unk
       env.DB.prepare(
         'INSERT INTO local_credentials (user_id, username, password_hash, password_salt, iterations) VALUES (?, ?, ?, ?, ?)',
       ).bind(id, data.username, hash, salt, PBKDF2_ITERATIONS),
+      ...recoveryCodes.map(({ hash: codeHash }) => env.DB.prepare(
+        'INSERT INTO recovery_codes (code_hash, user_id, created_at) VALUES (?, ?, ?)',
+      ).bind(codeHash, id, now)),
     ]);
   } catch (error) {
     if (String(error).includes('UNIQUE')) return fail(409, 'Esse username já está em uso');
     throw error;
   }
 
-  const response = Response.json({ ok: true }, { status: 201 });
+  const response = Response.json({ ok: true, recoveryCodes: recoveryCodes.map((entry) => entry.code) }, { status: 201 });
   return setCookies(response, [await sessionCookie(request, env, id)]);
 }
 
@@ -103,12 +124,14 @@ export async function loginWithPassword(request: Request, env: Env, body: unknow
       value.username.length > 20 || value.password.length > PASSWORD_MAX || encoder.encode(value.password).length > 256) {
     return fail(400, 'Informe o username e a senha');
   }
+  const username = value.username.trim();
+  if (!(await usernameRateLimit(env, username))) return fail(429, 'Muitas tentativas para esse username. Aguarde e tente novamente.');
 
   const row = await env.DB.prepare(
     `SELECT c.user_id AS userId, c.password_hash AS passwordHash,
             c.password_salt AS passwordSalt, c.iterations
        FROM local_credentials c WHERE c.username = ? COLLATE NOCASE`,
-  ).bind(value.username.trim()).first<{
+  ).bind(username).first<{
     userId: string;
     passwordHash: string;
     passwordSalt: string;
@@ -123,6 +146,74 @@ export async function loginWithPassword(request: Request, env: Env, body: unknow
 
   const response = Response.json({ ok: true });
   return setCookies(response, [await sessionCookie(request, env, row.userId)]);
+}
+
+export async function rotateRecoveryCodes(env: Env, userId: string, body: unknown): Promise<Response> {
+  const password = (body as { password?: unknown } | null)?.password;
+  if (typeof password !== 'string' || password.length > PASSWORD_MAX || encoder.encode(password).length > 256) {
+    return fail(400, 'Informe sua senha atual');
+  }
+  const account = await env.DB.prepare(
+    `SELECT c.username, c.password_hash AS passwordHash, c.password_salt AS passwordSalt, c.iterations
+       FROM local_credentials c JOIN users u ON u.id = c.user_id
+      WHERE c.user_id = ? AND u.auth_kind = 'password'`,
+  ).bind(userId).first<{ username: string; passwordHash: string; passwordSalt: string; iterations: number }>();
+  if (!account) return fail(403, 'Códigos de recuperação estão disponíveis para contas com senha');
+  if (!(await usernameRateLimit(env, account.username))) return fail(429, 'Muitas tentativas para essa conta. Aguarde e tente novamente.');
+  const actual = await passwordHash(password, account.passwordSalt, account.iterations);
+  if (!sameHash(actual, account.passwordHash)) return fail(401, 'Senha atual incorreta');
+
+  const recoveryCodes = await makeRecoveryCodes();
+  const statements = [env.DB.prepare('DELETE FROM recovery_codes WHERE user_id = ?').bind(userId)];
+  const createdAt = new Date().toISOString();
+  for (const code of recoveryCodes) {
+    statements.push(env.DB.prepare('INSERT INTO recovery_codes (code_hash, user_id, created_at) VALUES (?, ?, ?)')
+      .bind(code.hash, userId, createdAt));
+  }
+  await env.DB.batch(statements);
+  return Response.json({ ok: true, recoveryCodes: recoveryCodes.map((entry) => entry.code) });
+}
+
+export async function recoverWithCode(env: Env, body: unknown): Promise<Response> {
+  const value = body as { code?: unknown; newPassword?: unknown } | null;
+  if (!value || typeof value.code !== 'string' || typeof value.newPassword !== 'string' || !validPassword(value.newPassword)) {
+    return fail(400, `Informe um código de recuperação e uma nova senha de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres`);
+  }
+  const normalizedCode = normalizeRecoveryCode(value.code);
+  if (!/^[a-f0-9]{32}$/.test(normalizedCode)) return fail(401, 'Código inválido ou já utilizado');
+  const codeHash = await sha256(normalizedCode);
+  if (!(await env.LOGIN_LIMIT.limit({ key: `recovery:${codeHash}` })).success) {
+    return fail(429, 'Muitas tentativas com esse código. Aguarde e tente novamente.');
+  }
+  const code = await env.DB.prepare(
+    `SELECT rc.user_id AS userId, c.username
+       FROM recovery_codes rc JOIN local_credentials c ON c.user_id = rc.user_id
+      WHERE rc.code_hash = ? AND rc.used_at IS NULL`,
+  ).bind(codeHash).first<{ userId: string; username: string }>();
+  if (!code) return fail(401, 'Código inválido ou já utilizado');
+  if (!(await usernameRateLimit(env, code.username))) return fail(429, 'Muitas tentativas para essa conta. Aguarde e tente novamente.');
+
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+  const passwordHashValue = await passwordHash(value.newPassword, salt);
+  const usedAt = new Date().toISOString();
+  const useToken = crypto.randomUUID();
+  const results = await env.DB.batch([
+    env.DB.prepare('UPDATE recovery_codes SET used_at = ?, use_token = ? WHERE user_id = ? AND code_hash = ? AND used_at IS NULL')
+      .bind(usedAt, useToken, code.userId, codeHash),
+    env.DB.prepare(
+      `UPDATE local_credentials SET password_hash = ?, password_salt = ?, iterations = ?
+        WHERE user_id = ? AND EXISTS (
+          SELECT 1 FROM recovery_codes WHERE user_id = ? AND code_hash = ? AND use_token = ?
+        )`,
+    ).bind(passwordHashValue, salt, PBKDF2_ITERATIONS, code.userId, code.userId, codeHash, useToken),
+    env.DB.prepare(
+      `DELETE FROM sessions WHERE user_id = ? AND EXISTS (
+        SELECT 1 FROM recovery_codes WHERE user_id = ? AND code_hash = ? AND use_token = ?
+      )`,
+    ).bind(code.userId, code.userId, codeHash, useToken),
+  ]);
+  if ((results[0]?.meta.changes ?? 0) === 0) return fail(401, 'Código inválido ou já utilizado');
+  return Response.json({ ok: true, username: code.username });
 }
 
 export async function loginAsGuest(request: Request, env: Env): Promise<Response> {

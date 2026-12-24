@@ -9,9 +9,39 @@ export function Settings({ app, state }: { app: App; state: AppState }) {
   const [confirmingUsername, setConfirmingUsername] = useState(false);
   const [savingUsername, setSavingUsername] = useState(false);
   const [usernameSaved, setUsernameSaved] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [savedCodes, setSavedCodes] = useState(false);
+  const [recoveryError, setRecoveryError] = useState('');
+  const [rotatingCodes, setRotatingCodes] = useState(false);
   const { user } = state;
 
   useEffect(() => setUsername(user.username), [user.username]);
+
+  const rotateCodes = async (event: FormEvent) => {
+    event.preventDefault();
+    setRotatingCodes(true);
+    setRecoveryError('');
+    try {
+      const response = await fetch('/api/security/recovery-codes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: currentPassword }),
+      });
+      const result = await response.json().catch(() => null) as { error?: string; recoveryCodes?: string[] } | null;
+      if (!response.ok || !result?.recoveryCodes) {
+        setRecoveryError(result?.error ?? 'Não foi possível gerar códigos agora.');
+        return;
+      }
+      setRecoveryCodes(result.recoveryCodes);
+      setSavedCodes(false);
+      setCurrentPassword('');
+    } catch {
+      setRecoveryError('Sem conexão. Tente novamente.');
+    } finally {
+      setRotatingCodes(false);
+    }
+  };
 
   const submitUsername = async (event: FormEvent) => {
     event.preventDefault();
@@ -69,6 +99,28 @@ export function Settings({ app, state }: { app: App; state: AppState }) {
               {usernameSaved && <span className="save-confirmation" role="status">Username atualizado ✓</span>}
             </div>
           </form>
+        )}
+      </section>
+
+      <section className="settings-card recovery-settings" aria-labelledby="recovery-title">
+        <div className="settings-card-copy"><span className="settings-icon" aria-hidden="true">✳</span><div><h2 id="recovery-title">Recuperação da conta</h2><p>Códigos de uso único para redefinir sua senha se esquecê-la.</p></div></div>
+        {user.authKind === 'password' ? (recoveryCodes ? (
+          <div className="recovery-code-panel">
+            <p className="username-warning">Este novo conjunto invalida todos os códigos anteriores. Guarde-o agora; depois não será possível exibi-lo novamente.</p>
+            <label htmlFor="settings-recovery-codes">10 códigos de recuperação</label>
+            <textarea id="settings-recovery-codes" className="recovery-codes-list" readOnly rows={10} value={recoveryCodes.join('\n')} onFocus={(event) => event.currentTarget.select()} />
+            <label className="codes-saved-check"><input type="checkbox" checked={savedCodes} onChange={(event) => setSavedCodes(event.target.checked)} /> Guardei estes códigos em um local seguro.</label>
+            <button className="btn btn-secondary" type="button" disabled={!savedCodes} onClick={() => { setRecoveryCodes(null); setSavedCodes(false); }}>Ocultar códigos</button>
+          </div>
+        ) : (
+          <form className="recovery-code-form" onSubmit={rotateCodes}>
+            <p className="field-hint">Gere seu primeiro conjunto aqui se a conta já existia. Ao gerar novamente, os códigos anteriores deixam de valer. Informe sua senha atual para confirmar.</p>
+            <div className="field-group"><label htmlFor="recovery-current-password">Senha atual</label><input id="recovery-current-password" type="password" required maxLength={128} autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></div>
+            {recoveryError && <p className="app-error" role="alert">{recoveryError}</p>}
+            <button className="btn btn-secondary" type="submit" disabled={rotatingCodes}>{rotatingCodes ? 'Gerando…' : 'Gerar novos códigos'}</button>
+          </form>
+        )) : (
+          <p className="field-hint recovery-unavailable">{user.authKind === 'google' ? 'A recuperação desta conta é feita pela sua conta Google.' : 'Contas convidadas dependem do cookie deste navegador e não podem usar códigos de recuperação.'}</p>
         )}
       </section>
 

@@ -1,5 +1,5 @@
 import { appUrl, callback, currentUser, login, logout } from './auth';
-import { loginAsGuest, loginWithPassword, registerWithPassword } from './local-auth';
+import { loginAsGuest, loginWithPassword, recoverWithCode, registerWithPassword, rotateRecoveryCodes } from './local-auth';
 import { getProgress } from './progress';
 import { todayIn } from './date';
 import { fail, type Env } from './env';
@@ -17,7 +17,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const route = `${method} ${pathname}`;
 
   // Limite por endereço IP, antes de qualquer acesso ao banco.
-  const limiter = pathname.startsWith('/api/auth/') ? env.LOGIN_LIMIT : env.API_LIMIT;
+  const limiter = pathname.startsWith('/api/auth/') || pathname === '/api/security/recovery-codes'
+    ? env.LOGIN_LIMIT
+    : env.API_LIMIT;
   const { success } = await limiter.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' });
   if (!success) return fail(429, 'Muitos pedidos. Espere um minuto e tente de novo.');
 
@@ -32,6 +34,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (route === 'POST /api/auth/register') return registerWithPassword(request, env, await readJson(request));
   if (route === 'POST /api/auth/login') return loginWithPassword(request, env, await readJson(request));
+  if (route === 'POST /api/auth/recover') return recoverWithCode(env, await readJson(request));
   if (route === 'POST /api/auth/guest') return loginAsGuest(request, env);
   if (route === 'POST /api/auth/logout') return logout(request, env);
 
@@ -46,6 +49,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const stateIf = async (ok: boolean) => (ok ? state() : fail(404, 'Não encontrado'));
 
   if (route === 'GET /api/state') return state();
+  if (route === 'POST /api/security/recovery-codes') {
+    return rotateRecoveryCodes(env, user.id, await readJson(request));
+  }
   if (route === 'GET /api/progress') {
     const url = new URL(request.url);
     return getProgress(db, user.id, env.TIMEZONE, url.searchParams.get('from'), url.searchParams.get('to'));
