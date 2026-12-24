@@ -17,8 +17,12 @@ describe('códigos de recuperação', () => {
     expect(result.recoveryCodes).toHaveLength(10);
     expect(new Set(result.recoveryCodes).size).toBe(10);
     expect(result.recoveryCodes[0]).toMatch(/^[A-F0-9]{4}(-[A-F0-9]{4}){7}$/);
+    const passwordIterations = app.sql.prepare(
+      'SELECT iterations FROM local_credentials WHERE username = ?',
+    ).get('guardia_01') as { iterations: number };
+    expect(passwordIterations.iterations).toBe(100_000);
 
-    const stored = app.sql.prepare('SELECT code_hash AS hash FROM recovery_codes').all() as Array<{ hash: string }>;
+    const stored = app.sql.prepare('SELECT code_hash AS hash FROM recovery_code_entries').all() as Array<{ hash: string }>;
     expect(stored).toHaveLength(10);
     expect(stored.every(({ hash }) => /^[a-f0-9]{64}$/.test(hash))).toBe(true);
     expect(result.recoveryCodes.some((code) => stored.some(({ hash }) => hash === code))).toBe(false);

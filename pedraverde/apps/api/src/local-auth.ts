@@ -5,7 +5,8 @@ import { fail, type Env } from './env';
 
 const PASSWORD_MIN = 12;
 const PASSWORD_MAX = 128;
-const PBKDF2_ITERATIONS = 600_000;
+// Cloudflare Workers Web Crypto rejects PBKDF2 requests above 100,000 iterations.
+const PBKDF2_ITERATIONS = 100_000;
 const SESSION_DAYS = 30;
 const GUEST_DEVICE_DAYS = 3650;
 const RECOVERY_CODE_COUNT = 10;
@@ -106,7 +107,7 @@ export async function registerWithPassword(request: Request, env: Env, body: unk
         'INSERT INTO local_credentials (user_id, username, password_hash, password_salt, iterations) VALUES (?, ?, ?, ?, ?)',
       ).bind(id, data.username, hash, salt, PBKDF2_ITERATIONS),
       ...recoveryCodes.map(({ hash: codeHash }) => env.DB.prepare(
-        'INSERT INTO recovery_codes (code_hash, user_id, created_at) VALUES (?, ?, ?)',
+        'INSERT INTO recovery_code_entries (code_hash, user_id, created_at) VALUES (?, ?, ?)',
       ).bind(codeHash, id, now)),
     ]);
   } catch (error) {
@@ -164,10 +165,10 @@ export async function rotateRecoveryCodes(env: Env, userId: string, body: unknow
   if (!sameHash(actual, account.passwordHash)) return fail(401, 'Senha atual incorreta');
 
   const recoveryCodes = await makeRecoveryCodes();
-  const statements = [env.DB.prepare('DELETE FROM recovery_codes WHERE user_id = ?').bind(userId)];
+  const statements = [env.DB.prepare('DELETE FROM recovery_code_entries WHERE user_id = ?').bind(userId)];
   const createdAt = new Date().toISOString();
   for (const code of recoveryCodes) {
-    statements.push(env.DB.prepare('INSERT INTO recovery_codes (code_hash, user_id, created_at) VALUES (?, ?, ?)')
+    statements.push(env.DB.prepare('INSERT INTO recovery_code_entries (code_hash, user_id, created_at) VALUES (?, ?, ?)')
       .bind(code.hash, userId, createdAt));
   }
   await env.DB.batch(statements);
@@ -187,7 +188,7 @@ export async function recoverWithCode(env: Env, body: unknown): Promise<Response
   }
   const code = await env.DB.prepare(
     `SELECT rc.user_id AS userId, c.username
-       FROM recovery_codes rc JOIN local_credentials c ON c.user_id = rc.user_id
+       FROM recovery_code_entries rc JOIN local_credentials c ON c.user_id = rc.user_id
       WHERE rc.code_hash = ? AND rc.used_at IS NULL`,
   ).bind(codeHash).first<{ userId: string; username: string }>();
   if (!code) return fail(401, 'Código inválido ou já utilizado');
@@ -198,17 +199,17 @@ export async function recoverWithCode(env: Env, body: unknown): Promise<Response
   const usedAt = new Date().toISOString();
   const useToken = crypto.randomUUID();
   const results = await env.DB.batch([
-    env.DB.prepare('UPDATE recovery_codes SET used_at = ?, use_token = ? WHERE user_id = ? AND code_hash = ? AND used_at IS NULL')
+    env.DB.prepare('UPDATE recovery_code_entries SET used_at = ?, use_token = ? WHERE user_id = ? AND code_hash = ? AND used_at IS NULL')
       .bind(usedAt, useToken, code.userId, codeHash),
     env.DB.prepare(
       `UPDATE local_credentials SET password_hash = ?, password_salt = ?, iterations = ?
         WHERE user_id = ? AND EXISTS (
-          SELECT 1 FROM recovery_codes WHERE user_id = ? AND code_hash = ? AND use_token = ?
+          SELECT 1 FROM recovery_code_entries WHERE user_id = ? AND code_hash = ? AND use_token = ?
         )`,
     ).bind(passwordHashValue, salt, PBKDF2_ITERATIONS, code.userId, code.userId, codeHash, useToken),
     env.DB.prepare(
       `DELETE FROM sessions WHERE user_id = ? AND EXISTS (
-        SELECT 1 FROM recovery_codes WHERE user_id = ? AND code_hash = ? AND use_token = ?
+        SELECT 1 FROM recovery_code_entries WHERE user_id = ? AND code_hash = ? AND use_token = ?
       )`,
     ).bind(code.userId, code.userId, codeHash, useToken),
   ]);
