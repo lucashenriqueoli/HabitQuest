@@ -19,13 +19,13 @@ export async function getState(db: D1Database, user: SessionUser, today: string,
 
   const profile = await db
     .prepare(
-      `SELECT u.name, u.email, COALESCE(u.username, '') AS username,
+      `SELECT u.name, u.email, COALESCE(u.username, '') AS username, u.auth_kind AS authKind,
               COALESCE(a.updated_at, '') AS avatarVersion, u.created_at AS createdAt
          FROM users u LEFT JOIN avatars a ON a.user_id = u.id
         WHERE u.id = ?`,
     )
     .bind(user.id)
-    .first<{ name: string; email: string; username: string; avatarVersion: string; createdAt: string }>();
+    .first<{ name: string; email: string; username: string; authKind: 'google' | 'password' | 'guest'; avatarVersion: string; createdAt: string }>();
   if (!profile) throw new Error('Usuário da sessão não existe');
   const { createdAt, ...account } = profile;
 

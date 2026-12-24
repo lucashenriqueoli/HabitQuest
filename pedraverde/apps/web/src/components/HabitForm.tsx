@@ -50,7 +50,7 @@ export function HabitForm({ onSubmit, onCancel }: Props) {
         {COLORS.map((c, i) => (
           <label key={c || 'padrao'}>
             <input type="radio" name="cor" checked={color === c} onChange={() => setColor(c)} aria-label={`Cor ${i + 1}`} />
-            <span style={{ background: c || 'var(--panel)' }} />
+            <span className={`swatch swatch-${i}`} />
           </label>
         ))}
       </div>

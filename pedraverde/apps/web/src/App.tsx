@@ -4,12 +4,14 @@ import { XpBar } from './components/XpBar';
 import { Login } from './screens/Login';
 import { Today } from './screens/Today';
 import { Tasks } from './screens/Tasks';
+import { Path } from './screens/Path';
 import { Profile } from './screens/Profile';
 import { Settings } from './screens/Settings';
 
 const TABS = [
   ['today', '☀️', 'Hoje'],
   ['tasks', '🗒️', 'Tarefas'],
+  ['path', '🗺️', 'Caminho'],
   ['profile', '🛡️', 'Perfil'],
   ['settings', '⚙️', 'Ajustes'],
 ] as const;
@@ -39,6 +41,7 @@ export default function App() {
         {error && <p className="late" role="alert">{error}</p>}
         {tab === 'today' && <Today app={app} state={state} />}
         {tab === 'tasks' && <Tasks app={app} state={state} />}
+        {tab === 'path' && <Path level={level.level} />}
         {tab === 'profile' && <Profile app={app} state={state} />}
         {tab === 'settings' && <Settings app={app} />}
       </main>

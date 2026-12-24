@@ -7,15 +7,9 @@ interface Props {
 export function XpBar({ level, xpInLevel, xpNeeded }: Props) {
   return (
     <header className="xpbar">
-      <div
-        className="bar"
-        role="progressbar"
-        aria-label="XP para o próximo nível"
-        aria-valuenow={xpInLevel}
-        aria-valuemax={xpNeeded}
-      >
-        <i style={{ width: `${(xpInLevel / xpNeeded) * 100}%` }} />
-      </div>
+      <progress className="bar" aria-label="XP para o próximo nível" value={xpInLevel} max={xpNeeded}>
+        {xpInLevel} / {xpNeeded} XP
+      </progress>
       <div className="xp">
         <span>Nível {level}</span>
         <span>

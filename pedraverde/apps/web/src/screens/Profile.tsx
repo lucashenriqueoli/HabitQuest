@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { USERNAME_PATTERN, type AppState } from '@pedraverde/shared';
 import type { App } from '../useApp';
 import { toAvatar } from '../lib/image';
+import { HabitCalendar, WeeklyProgress } from '../components/ProgressCalendar';
 
 export function Profile({ app, state }: { app: App; state: AppState }) {
   const { user, stats, totalXp } = state;
@@ -52,14 +53,15 @@ export function Profile({ app, state }: { app: App; state: AppState }) {
       </div>
       <h2>{displayName}</h2>
       <p className="note">
-        {user.email} · desde {user.memberSince.split('-').reverse().join('/')}
+        {user.authKind === 'google' ? user.email : user.authKind === 'guest' ? 'Conta de convidado neste navegador' : 'Conta com username e senha'}
+        <> · desde {user.memberSince.split('-').reverse().join('/')}</>
       </p>
 
-      <div className="card">
+      <div className="card profile-level-card">
         <b>Nível {level}</b>
-        <div className="bar" role="progressbar" aria-label="XP para o próximo nível" aria-valuenow={xpInLevel} aria-valuemax={xpNeeded}>
-          <i style={{ width: `${(xpInLevel / xpNeeded) * 100}%` }} />
-        </div>
+        <progress className="bar" aria-label="XP para o próximo nível" value={xpInLevel} max={xpNeeded}>
+          {xpInLevel} / {xpNeeded} XP
+        </progress>
         <div className="xp">
           <span>{xpInLevel} / {xpNeeded} XP</span>
         </div>
@@ -74,27 +76,32 @@ export function Profile({ app, state }: { app: App; state: AppState }) {
         ))}
       </div>
 
-      <form className="card" onSubmit={submit}>
-        <label htmlFor="username">Nome de usuário</label>
-        <input
-          id="username"
-          type="text"
-          required
-          pattern={USERNAME_PATTERN}
-          title="De 3 a 20 letras sem acento, números ou _"
-          maxLength={20}
-          autoCapitalize="none"
-          value={username}
-          onChange={(e) => {
-            setUsername(e.target.value);
-            setSaved(false);
-          }}
-        />
-        <div className="foot">
-          <button className="btn" type="submit">Salvar</button>
-          {saved && <span role="status">Salvo ✓</span>}
-        </div>
-      </form>
+      <WeeklyProgress today={state.today} />
+      <HabitCalendar today={state.today} memberSince={user.memberSince} />
+
+      {user.authKind !== 'guest' && (
+        <form className="card username-form" onSubmit={submit}>
+          <label htmlFor="username">Nome de usuário</label>
+          <input
+            id="username"
+            type="text"
+            required
+            pattern={USERNAME_PATTERN}
+            title="De 3 a 20 letras sem acento, números ou _"
+            maxLength={20}
+            autoCapitalize="none"
+            value={username}
+            onChange={(e) => {
+              setUsername(e.target.value);
+              setSaved(false);
+            }}
+          />
+          <div className="foot">
+            <button className="btn" type="submit">Salvar</button>
+            {saved && <span role="status">Salvo ✓</span>}
+          </div>
+        </form>
+      )}
     </div>
   );
 }

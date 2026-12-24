@@ -10,7 +10,11 @@ export async function setUsername(db: D1Database, userId: string, body: unknown)
     return fail(400, 'Use de 3 a 20 letras sem acento, números ou _');
   }
   try {
-    await db.prepare('UPDATE users SET username = ? WHERE id = ?').bind(username, userId).run();
+    // Em contas com senha, o username do perfil também é o identificador de login.
+    await db.batch([
+      db.prepare('UPDATE users SET username = ? WHERE id = ?').bind(username, userId),
+      db.prepare('UPDATE local_credentials SET username = ? WHERE user_id = ?').bind(username, userId),
+    ]);
   } catch (error) {
     // Quem garante a unicidade é o índice do banco, mesmo com dois pedidos ao mesmo tempo.
     if (String(error).includes('UNIQUE')) return fail(409, 'Esse nome de usuário já está em uso');

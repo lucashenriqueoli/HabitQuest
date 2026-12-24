@@ -14,6 +14,8 @@ export interface User {
   email: string;
   /** Vazio = ainda não escolhido. */
   username: string;
+  /** Método usado para entrar; guest é uma conta temporária vinculada ao aparelho/navegador. */
+  authKind: 'google' | 'password' | 'guest';
   /** Muda a cada troca de foto; vazio = sem foto. */
   avatarVersion: string;
   /** AAAA-MM-DD */
@@ -25,6 +27,18 @@ export interface Stats {
   habitsDone: number;
   tasksDone: number;
   streak: number;
+}
+
+/** Resumo dos hábitos previstos e concluídos em uma data local do usuário. */
+export interface ProgressDay {
+  /** AAAA-MM-DD no fuso do usuário. */
+  date: string;
+  scheduled: number;
+  done: number;
+  complete: boolean;
+  percentage: number;
+  habitNames: string[];
+  doneHabitNames: string[];
 }
 
 /** O que a API devolve: o retrato completo do app, calculado no servidor. */

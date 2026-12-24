@@ -1,4 +1,6 @@
 import { appUrl, callback, currentUser, login, logout } from './auth';
+import { loginAsGuest, loginWithPassword, registerWithPassword } from './local-auth';
+import { getProgress } from './progress';
 import { todayIn } from './date';
 import { fail, type Env } from './env';
 import { archiveHabit, createHabit, setDone } from './habits';
@@ -28,6 +30,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (method !== 'GET' && request.headers.get('Origin') !== appUrl(request, env)) {
     return fail(403, 'Origem não permitida');
   }
+  if (route === 'POST /api/auth/register') return registerWithPassword(request, env, await readJson(request));
+  if (route === 'POST /api/auth/login') return loginWithPassword(request, env, await readJson(request));
+  if (route === 'POST /api/auth/guest') return loginAsGuest(request, env);
   if (route === 'POST /api/auth/logout') return logout(request, env);
 
   // Daqui para baixo, só com sessão válida.
@@ -41,6 +46,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const stateIf = async (ok: boolean) => (ok ? state() : fail(404, 'Não encontrado'));
 
   if (route === 'GET /api/state') return state();
+  if (route === 'GET /api/progress') {
+    const url = new URL(request.url);
+    return getProgress(db, user.id, env.TIMEZONE, url.searchParams.get('from'), url.searchParams.get('to'));
+  }
 
   if (route === 'PUT /api/profile/username') {
     return (await setUsername(db, user.id, await readJson(request))) ?? state();
