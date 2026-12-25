@@ -226,41 +226,30 @@ não é usada pelo Worker; os códigos ficam em `recovery_code_entries` (`0007`)
 
 **Publicado e confirmado pelo usuário:** base de hábitos no D1; Módulo 1 (username) publicado no
 commit `83357e4`; Módulo 2 (códigos de recuperação e limite por username) corrigido com a migration
-`0007` e PBKDF2 em 100.000, confirmado em produção no commit `a3c6928`.
+`0007` e PBKDF2 em 100.000, confirmado em produção no commit `a3c6928`; Módulo 3 (encerrar outras
+sessões e excluir conta com reautenticação, commit `6c20521`) e correção da barra de navegação no
+celular (commit `9f5c7f1`), testados em produção, inclusive o retorno do Google;
+edição do nome das listas (`PUT /api/lists/:id`), edição de tarefas e novo layout da aba Tarefas em
+dois níveis (cartões de listas → tarefas da lista), publicados com deploy da API e testados em
+produção (commits `f2a7d55` e `10011ec`, sem migration nova).
 
-**Commitado, falta confirmar em produção:** Módulo 3 (encerrar outras sessões e excluir conta com
-reautenticação; commit `6c20521`) e correção da barra de navegação no celular (commit `9f5c7f1`).
-Testar em produção exclusão/sessões, inclusive o retorno do Google, e confirmar o requisito externo
-de `auth_time`/Session age claims no Google Auth Platform.
+**CI:** o GitHub Actions (`.github/workflows/ci.yml`, na raiz do repositório) está verde com Node
+26.15.1 e actions `checkout@v7`, `setup-node@v7` e `pnpm/action-setup@v6`. A primeira execução
+falhou porque o runner usava Node 22.19, cujo `node:sqlite` rejeita placeholders numerados (`?1`,
+`?2`) com `column index out of range`; a correção está no commit `10011ec`.
 
 **Já existente no código (commits anteriores):** edição de hábitos e tarefas, Caminho, gráfico de
 progresso dos últimos 7 dias e calendário de dias completos no Perfil.
-
-**Commitado em `f2a7d55`, falta deploy/confirmar em produção:** edição do nome das listas
-(`PUT /api/lists/:id`, tela de lista com renomear/arquivar e edição de tarefas), novo layout da aba
-Tarefas em dois níveis (cartões de listas → tarefas da lista) e a CI do GitHub Actions
-(`.github/workflows/ci.yml`). Sem migration nova. Para publicar: deploy da API primeiro (rota nova
-`PUT /api/lists/:id`), depois push do site.
-
-**CI:** a primeira execução falhou porque o runner usava Node 22.19, cujo `node:sqlite` rejeita
-placeholders numerados (`?1`, `?2`) com `column index out of range`. Corrigido localmente (ainda sem
-commit) para Node 26.15.1, igual ao ambiente local, e actions atualizadas para `checkout@v7`,
-`setup-node@v7` e `pnpm/action-setup@v6` (sem o aviso de Node 20). Validação local com Node 26.15.1:
-`pnpm typecheck`, `pnpm test` (57 API + 3 shared), `pnpm build` e `git diff --check` passando. Não
-testado em navegador real nem em produção.
 
 Se a API responder 500 em tudo, conferir se o bloco `ratelimits` foi colado no `wrangler.jsonc` dela.
 
 ## 12. Próximos passos sugeridos
 
-1. Testar localmente a nova aba Tarefas (criar/renomear/excluir lista, criar/editar/concluir/excluir
-   tarefa) e publicar o incremento atual: deploy da API → commit/push do site. Sem migration.
-2. Confirmar o Módulo 3 e a correção mobile em produção (exclusão local/Google/convidado e sessões).
-3. Antes de abrir ao público: política de privacidade, confirmar `auth_time` no Google em produção e
-   treinar restauração do banco D1.
-4. Depois: fuso horário por usuário, conquistas, sons (não decidido), PWA, aba própria de Progresso
+1. Antes de abrir ao público: política de privacidade, treinar restauração do banco D1 e revisar o
+   Google OAuth (hoje em modo de teste; decidir publicação do app e conferir exigências do Google).
+2. Depois: fuso horário por usuário, conquistas, sons (não decidido), PWA, aba própria de Progresso
    (hoje está no Perfil), ferramentas de qualidade (ESLint/oxlint/knip etc.) e testes de interface.
-5. Opcional: configurar branch protection no GitHub exigindo a CI verde antes do merge.
+3. Opcional: configurar branch protection no GitHub exigindo a CI verde antes do merge.
 
 ### Caminho (implementado)
 Mapa em SVG com trilha vista de cima; cada nível destrava uma parada e tocar nas alcançadas abre a cena.
