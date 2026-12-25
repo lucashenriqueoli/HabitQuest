@@ -6,7 +6,7 @@ import { fail, type Env } from './env';
 import { archiveHabit, createHabit, setDone, updateHabit } from './habits';
 import { getAvatar, removeAvatar, setAvatar, setUsername } from './profile';
 import { getState } from './state';
-import { archiveList, archiveTask, createList, createTask, setTaskDone, updateTask } from './tasks';
+import { archiveList, archiveTask, createList, createTask, renameList, setTaskDone, updateTask } from './tasks';
 import { parseListName, parseNewHabit, parseNewTask } from './validate';
 
 const readJson = (request: Request): Promise<unknown> => request.json().catch(() => null);
@@ -108,6 +108,12 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const result = await updateHabit(db, user.id, id, habit, today);
     if (result === 'duplicate') return fail(409, 'Você já tem um hábito ativo com esse nome');
     return stateIf(result === 'updated');
+  }
+
+  if (target === 'PUT lists/') {
+    const name = parseListName(await readJson(request));
+    if (!name) return fail(400, 'Nome de lista inválido');
+    return stateIf(await renameList(db, user.id, id, name));
   }
 
   if (target === 'PUT tasks/') {

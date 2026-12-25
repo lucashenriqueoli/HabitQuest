@@ -99,6 +99,33 @@ describe('edição de hábitos e tarefas', () => {
     expect(checkedAgain.totalXp).toBe(50);
   });
 
+  it('renomeia uma lista sem alterar suas tarefas nem o XP já ganho', async () => {
+    const app = createApp();
+    const account = await createAccount(app, 'gabi');
+    await app.send(account.cookie, 'PUT', `/tasks/${account.task}/done`, { done: true });
+    const renamed = await app.send(account.cookie, 'PUT', `/lists/${account.list}`, { name: '  Casa e jardim  ' });
+    expect(renamed.lists[0]).toMatchObject({ id: account.list, name: 'Casa e jardim' });
+    expect(renamed.lists[0].tasks[0]).toMatchObject({ id: account.task, done: true, xp: 50 });
+    expect(renamed.totalXp).toBe(50);
+  });
+
+  it('bloqueia renomear lista alheia, sem sessão, arquivada ou com nome inválido', async () => {
+    const app = createApp();
+    const owner = await createAccount(app, 'helena');
+    const other = await app.signIn('igor');
+    const path = `/lists/${owner.list}`;
+    expect((await app.request(path, { method: 'PUT', cookie: other, body: { name: 'Outra' } })).status).toBe(404);
+    expect((await app.request(path, { method: 'PUT', body: { name: 'Outra' } })).status).toBe(401);
+    expect((await app.request(path, { method: 'PUT', cookie: owner.cookie, body: { name: '   ' } })).status).toBe(400);
+    expect((await app.request(path, { method: 'PUT', cookie: owner.cookie, body: { name: 'x'.repeat(51) } })).status).toBe(400);
+    expect((await app.request(path, {
+      method: 'PUT', cookie: owner.cookie, origin: 'https://outro.test', body: { name: 'Outra' },
+    })).status).toBe(403);
+    expect((await app.send(owner.cookie, 'GET', '/state')).lists[0].name).toBe('Casa');
+    await app.send(owner.cookie, 'DELETE', path);
+    expect((await app.request(path, { method: 'PUT', cookie: owner.cookie, body: { name: 'Outra' } })).status).toBe(404);
+  });
+
   it('bloqueia a edição de recursos alheios, sem sessão e com dados inválidos', async () => {
     const app = createApp();
     const owner = await createAccount(app, 'eva');

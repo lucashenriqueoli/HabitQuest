@@ -87,6 +87,7 @@ export function useApp() {
     toggleHabit: (id: string, done: boolean) => void run(`/habits/${id}/today`, 'PUT', { done }),
     removeHabit: (id: string) => void run(`/habits/${id}`, 'DELETE'),
     addList: (name: string) => create('/lists', { name }),
+    updateList: (id: string, name: string) => run(`/lists/${id}`, 'PUT', { name }),
     removeList: (id: string) => void run(`/lists/${id}`, 'DELETE'),
     addTask: (listId: string, task: NewTask) => create(`/lists/${listId}/tasks`, task),
     updateTask: (id: string, task: NewTask) => run(`/tasks/${id}`, 'PUT', task),

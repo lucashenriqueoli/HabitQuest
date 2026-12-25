@@ -52,6 +52,14 @@ export async function createList(db: D1Database, userId: string, name: string) {
   return result.meta.changes > 0;
 }
 
+export async function renameList(db: D1Database, userId: string, id: string, name: string): Promise<boolean> {
+  const result = await db
+    .prepare('UPDATE task_lists SET name = ? WHERE id = ? AND user_id = ? AND archived_at IS NULL')
+    .bind(name, id, userId)
+    .run();
+  return result.meta.changes > 0;
+}
+
 export async function archiveList(db: D1Database, userId: string, id: string): Promise<boolean> {
   const result = await db
     .prepare('UPDATE task_lists SET archived_at = ? WHERE id = ? AND user_id = ? AND archived_at IS NULL')

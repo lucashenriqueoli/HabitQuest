@@ -309,7 +309,14 @@ input:focus, textarea:focus, select:focus { border-color: color-mix(in srgb, var
 .task-editor .form-fields { grid-template-columns: 1fr; }
 .task-editor .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; grid-column: 1 / -1; }
 
-.tasklists { display: grid; gap: 16px; margin-top: 20px; }
+.tasklist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-top: 20px; }
+.tasklist-card { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 17px 16px; border: 1px solid var(--line); border-radius: 17px; background: var(--panel); box-shadow: var(--shadow-small); text-align: left; transition: border-color .16s ease, transform .16s ease, background-color .16s ease; }
+.tasklist-card:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--gold) 32%, var(--line)); background: color-mix(in srgb, var(--panel) 94%, var(--gold-soft)); }
+.tasklist-card-copy { min-width: 0; display: grid; gap: 2px; }
+.tasklist-card-copy strong { overflow-wrap: anywhere; font-size: 15px; font-weight: 600; }
+.tasklist-card-copy small { color: var(--mute); font-size: 12px; }
+.tasklist-card-arrow { color: var(--gold); font-size: 24px; line-height: 1; }
+.tasklist-card-progress { grid-column: 1 / -1; margin: 0; }
 .tasklist { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 19px; background: var(--panel); box-shadow: var(--shadow-small); }
 .tasklist-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .tasklist-title { min-width: 0; display: flex; align-items: center; gap: 12px; }
@@ -320,12 +327,17 @@ input:focus, textarea:focus, select:focus { border-color: color-mix(in srgb, var
 .list-progress::-webkit-progress-bar { border-radius: 99px; background: var(--panel-soft); }
 .list-progress::-webkit-progress-value { border-radius: 99px; background: var(--moss); }
 .list-progress::-moz-progress-bar { border-radius: 99px; background: var(--moss); }
+.detail-progress { margin: 0 0 16px; }
 .task-list-items { display: grid; gap: 8px; }
 .task-row { grid-template-columns: 46px minmax(0, 1fr) auto auto; }
 .add-task { margin-top: 14px; }
 .new-list-form { margin: 16px 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
 .new-list-controls { display: flex; align-items: center; gap: 9px; }
 .new-list-controls input { flex: 1; min-width: 80px; }
+.back-button { justify-self: start; margin: 0 0 14px; padding: 5px 2px; border: 0; background: transparent; color: var(--moss); font-size: 13px; font-weight: 600; }
+.back-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.list-detail-heading { margin-top: 0; }
+.heading-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
 .profile { display: grid; gap: 22px; }
 .profile-heading { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 8px 0 18px; border-bottom: 1px solid var(--line); }
@@ -518,7 +530,9 @@ input:focus, textarea:focus, select:focus { border-color: color-mix(in srgb, var
   .day-option span { border-radius: 9px; font-size: 11px; }
   .form-actions { flex-wrap: wrap; }
   .form-actions .btn { flex: 1; }
-  .tasklist { padding: 15px; border-radius: 16px; }
+  .tasklist-card { padding: 15px; border-radius: 16px; }
+  .tasklist-grid { grid-template-columns: 1fr; }
+  .heading-actions { justify-content: flex-start; }
   .new-list-controls { display: grid; grid-template-columns: 1fr 1fr; }
   .new-list-controls input { grid-column: 1 / -1; }
   .profile-heading { grid-template-columns: 60px minmax(0, 1fr); gap: 12px; }
