@@ -482,7 +482,7 @@ input:focus, textarea:focus, select:focus { border-color: color-mix(in srgb, var
 @media (max-width: 720px) {
   .app-topbar { height: 70px; padding: 0 18px; }
   .app-layout { display: block; padding: 22px 18px 105px; }
-  .tabs.app-nav { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; min-height: calc(68px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: row; justify-content: space-around; gap: 0; padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 96%, transparent); backdrop-filter: blur(16px); }
+  .tabs.app-nav { position: fixed; top: auto; z-index: 20; right: 0; bottom: 0; left: 0; min-height: calc(68px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: row; justify-content: space-around; gap: 0; padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 96%, transparent); backdrop-filter: blur(16px); }
   .app-nav button { width: auto; min-width: 0; min-height: 50px; flex: 1; flex-direction: column; justify-content: center; gap: 3px; padding: 4px 2px; border-radius: 11px; font-size: 10px; }
   .app-nav button svg { width: 19px; height: 19px; }
   .app-nav button[aria-current="page"] { border-color: transparent; background: transparent; }
