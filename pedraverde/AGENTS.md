@@ -79,7 +79,9 @@ pnpm test         # API + shared
 pnpm build
 ```
 
-Node 22.19 ou mais novo. No PowerShell, se scripts forem bloqueados, usar o Prompt de Comando.
+Node 26.15.1 (versão local e da CI). Evitar Node 22 com `node:sqlite`: ele falha em `?1`/`?2`
+(placeholders numerados usados pela API) com `column index out of range`.
+No PowerShell, se scripts forem bloqueados, usar o Prompt de Comando.
 
 Banco (em `apps/api`):
 ```
@@ -94,8 +96,9 @@ No `.dev.vars`, além deles, `APP_URL=http://localhost:5173`.
 
 A cada `push` e `pull_request`, o GitHub Actions roda `.github/workflows/ci.yml` em um Ubuntu
 temporário, com `working-directory: pedraverde`:
-1. baixa o código (`actions/checkout`);
-2. configura pnpm (versão lida de `pedraverde/package.json`), Node 22.19 com cache do pnpm;
+1. baixa o código (`actions/checkout@v7`);
+2. configura pnpm (`pnpm/action-setup@v6`, versão lida de `pedraverde/package.json`) e Node 26.15.1
+   (`actions/setup-node@v7`) com cache do pnpm;
 3. instala com `pnpm install --frozen-lockfile`;
 4. roda `pnpm typecheck`, `pnpm test` e `pnpm build`.
 
@@ -233,13 +236,18 @@ de `auth_time`/Session age claims no Google Auth Platform.
 **Já existente no código (commits anteriores):** edição de hábitos e tarefas, Caminho, gráfico de
 progresso dos últimos 7 dias e calendário de dias completos no Perfil.
 
-**Implementado localmente, ainda sem commit/deploy:** edição do nome das listas (`PUT /api/lists/:id`,
-tela de lista com renomear/arquivar e edição de tarefas), novo layout da aba Tarefas em dois níveis
-(cartões de listas → tarefas da lista), CI do GitHub Actions (`.github/workflows/ci.yml`) e esta
-atualização do `AGENTS.md`. Sem migration nova. Validação local: `pnpm typecheck`, `pnpm test`
-(57 API + 3 shared), `pnpm build` e `git diff --check` passando. Não testado em navegador real nem em
-produção. Para publicar: deploy da API primeiro (rota nova `PUT /api/lists/:id`), depois commit/push do
-site.
+**Commitado em `f2a7d55`, falta deploy/confirmar em produção:** edição do nome das listas
+(`PUT /api/lists/:id`, tela de lista com renomear/arquivar e edição de tarefas), novo layout da aba
+Tarefas em dois níveis (cartões de listas → tarefas da lista) e a CI do GitHub Actions
+(`.github/workflows/ci.yml`). Sem migration nova. Para publicar: deploy da API primeiro (rota nova
+`PUT /api/lists/:id`), depois push do site.
+
+**CI:** a primeira execução falhou porque o runner usava Node 22.19, cujo `node:sqlite` rejeita
+placeholders numerados (`?1`, `?2`) com `column index out of range`. Corrigido localmente (ainda sem
+commit) para Node 26.15.1, igual ao ambiente local, e actions atualizadas para `checkout@v7`,
+`setup-node@v7` e `pnpm/action-setup@v6` (sem o aviso de Node 20). Validação local com Node 26.15.1:
+`pnpm typecheck`, `pnpm test` (57 API + 3 shared), `pnpm build` e `git diff --check` passando. Não
+testado em navegador real nem em produção.
 
 Se a API responder 500 em tudo, conferir se o bloco `ratelimits` foi colado no `wrangler.jsonc` dela.
 

@@ -15,17 +15,17 @@ jobs:
         working-directory: pedraverde
     steps:
       - name: Baixar o código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           package_json_file: pedraverde/package.json
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22.19.0
+          node-version: 26.15.1
           cache: pnpm
           cache-dependency-path: pedraverde/pnpm-lock.yaml
 
